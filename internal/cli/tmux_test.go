@@ -135,3 +135,14 @@ func TestPrefixAGoesRoundWhatNeedsYouBestFirst(t *testing.T) {
 		t.Errorf("a busy signal does not call for you: %q", got)
 	}
 }
+
+func TestAWordThatFindsNothingSaysWhy(t *testing.T) {
+	for typed, says := range map[string]string{
+		"clean": "nothing to clean", "back": "no session went down", "clear": "no worktree here has a signal",
+		"say go on": "nobody here waits", "stack": "on no stack", "zzz": "nothing by that name",
+	} {
+		if got := (listModel{query: typed}).none(); !strings.Contains(got, says) {
+			t.Errorf("%q says %q, want it to say %q", typed, got, says)
+		}
+	}
+}

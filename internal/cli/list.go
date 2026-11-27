@@ -767,6 +767,25 @@ var (
 	listOn    = lipgloss.NewStyle().Reverse(true)
 )
 
+// none is what the list says when what is typed finds nothing: a word of its own says why, a
+// name that there is nothing by it.
+func (m listModel) none() string {
+	verb, rest, _ := strings.Cut(strings.TrimSpace(m.query), " ")
+	switch {
+	case verb == "clean" && rest == "":
+		return "nothing to clean: no worktree is idle, and none mia did not make is clean"
+	case verb == "back" && rest == "":
+		return "no session went down"
+	case verb == "clear" && rest == "":
+		return "no worktree here has a signal"
+	case verb == "say":
+		return "nobody here waits on you"
+	case verb == "stack" && rest == "":
+		return "this worktree is on no stack"
+	}
+	return "nothing by that name"
+}
+
 func (m listModel) View() string {
 	width := max(m.width, 40)
 	var b strings.Builder
@@ -784,7 +803,7 @@ func (m listModel) View() string {
 	}
 	shown := rows[min(first, len(rows)):min(first+fits, len(rows))]
 	if len(rows) == 0 && strings.TrimSpace(m.query) != "" {
-		b.WriteString(" " + listDim.Render("nothing by that name"))
+		b.WriteString(" " + listDim.Render(m.none()))
 	}
 	for i, r := range shown {
 		i += first
