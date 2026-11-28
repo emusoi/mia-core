@@ -6,7 +6,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -113,37 +112,9 @@ func (k *Keys) UnmarshalTOML(value any) error {
 	return nil
 }
 
-func (c Config) KeyMap() map[string][]string {
-	out := map[string][]string{}
-	for name, keys := range c.Keys {
-		out[name] = keys
-	}
-	return out
-}
-
-func (c Config) Launches() []string {
-	names := make([]string, 0, len(c.Launch))
-	for name := range c.Launch {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
-}
-
 type Popup struct {
 	Width  string `toml:"width" json:"width,omitempty"`
 	Height string `toml:"height" json:"height,omitempty"`
-}
-
-func (p Popup) Size() (width, height string) {
-	width, height = "100%", "100%"
-	if p.Width != "" {
-		width = p.Width
-	}
-	if p.Height != "" {
-		height = p.Height
-	}
-	return width, height
 }
 
 func Load(miaDir string) (Config, error) {
