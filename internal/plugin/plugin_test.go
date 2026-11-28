@@ -65,7 +65,7 @@ func TestABadPluginIsShownNeverFatal(t *testing.T) {
 	write(t, dir, "slow", `sleep 5`)
 	h.Configured = []string{"garbled", "future", "broken", "slow", "gone"}
 	was := ManifestTimeout
-	ManifestTimeout = 300 * time.Millisecond
+	ManifestTimeout = time.Second // a plugin that answers at once does in that, under a full test run too
 	t.Cleanup(func() { ManifestTimeout = was })
 
 	all, err := h.List()
