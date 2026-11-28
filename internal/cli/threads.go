@@ -112,17 +112,14 @@ func cmdRecall(args []string, asJSON bool) int {
 	if len(args) == 0 || (question == "" && with+model+effort != "") {
 		return usageErr(form)
 	}
-	if question != "" {
-		if everywhere {
-			return usageErr("mia recall <text…> --ask <question>   (this repository's conversations)")
-		}
-		return askRecalled(strings.Join(args, " "), question, cmp.Or(with, "claude"), model, effort, asJSON)
-	}
 	here := ""
 	if dir, err := os.Getwd(); err == nil && !everywhere {
 		if a, err := app.Open(dir); err == nil {
 			here = a.Root
 		}
+	}
+	if question != "" {
+		return askRecalled(here, strings.Join(args, " "), question, cmp.Or(with, "claude"), model, effort, asJSON)
 	}
 	var machines []runtime.Machine
 	if here == "" && !only {
@@ -165,20 +162,24 @@ func otherMachines() []runtime.Machine {
 	return slices.DeleteFunc(all, func(m runtime.Machine) bool { return m.SSH == "" })
 }
 
-// askRecalled answers a question from the conversations of this repository that mention text:
-// the newest few, each written out as a handoff is, read by claude with nothing else, the
-// answer printed and then the conversations it was read from, numbered as it names them.
-// The agent runs in a folder of its own, so its conversation is none of this repository's.
-func askRecalled(text, question, with, model, effort string, asJSON bool) int {
-	dir, err := os.Getwd()
-	if err != nil {
-		return fail(err)
+// askRecalled answers a question from the conversations that mention text, of the repository
+// here or, with none, of every project on this computer: the newest few, each written out as a
+// handoff is, read by the agent with nothing else, the answer printed and then the
+// conversations it was read from, numbered as it names them. The agent runs in a folder of its
+// own, so its conversation is none of a repository's.
+// ponytail: this computer's alone; a machine's are read there, and would be asked of it there.
+func askRecalled(here, text, question, with, model, effort string, asJSON bool) int {
+	asker := app.Outside()
+	if here != "" {
+		opened, err := app.Open(here)
+		if err != nil {
+			return fail(err)
+		}
+		asker = opened
+	} else {
+		asker.Config, _ = config.Load("") // yours alone: the agents' models in it
 	}
-	a, err := app.Open(dir)
-	if err != nil {
-		return usageErr("mia recall <text…> --ask <question>   (in a repository)")
-	}
-	argv, stdin, err := a.Asking(with, model, effort)
+	argv, stdin, err := asker.Asking(with, model, effort)
 	if err != nil {
 		return fail(err)
 	}
@@ -186,21 +187,35 @@ func askRecalled(text, question, with, model, effort string, asJSON bool) int {
 	if !stdin {
 		budget = recallBudget * 2 / 3 // the prompt is a word of the command, which Linux holds to 128 KB
 	}
-	found := a.Recall(text, recallAsked)
+	threads, err := recalled(here, text, recallAsked)
+	if err != nil {
+		return fail(err)
+	}
+	var found []thread
+	var writeups []string
+	opened := map[string]*app.App{}
+	for _, t := range threads {
+		a := opened[t.Root]
+		if a == nil {
+			if a, err = app.Open(t.Root); err != nil {
+				continue
+			}
+			opened[t.Root] = a
+		}
+		if said, err := a.Writeup(t.Recalled, text, budget); err == nil && said != "" {
+			found, writeups = append(found, t), append(writeups, said)
+		}
+	}
 	if len(found) == 0 {
 		fmt.Println("no conversation mentions it")
 		return exitOK
 	}
 	var prompt strings.Builder
-	fmt.Fprintf(&prompt, "Answer the question below from these %d conversations the person had with coding agents in the repository %s, and from nothing else. "+
+	fmt.Fprintf(&prompt, "Answer the question below from these %d conversations the person had with coding agents, and from nothing else. "+
 		"Say which conversation, by its number, each part of the answer comes from. Where they do not say, say so; do not guess. Answer in a few short paragraphs.\n\nQuestion: %s\n",
-		len(found), filepath.Base(a.Root), question)
-	for i, r := range found {
-		said, err := a.Writeup(r, text, budget)
-		if err != nil {
-			return fail(err)
-		}
-		fmt.Fprintf(&prompt, "\n\n## Conversation %d: %s, in %s, last %s\n\n%s\n", i+1, r.Agent, filepath.Base(r.Cwd), r.At.Local().Format("2006-01-02 15:04"), said)
+		len(found), question)
+	for i, t := range found {
+		fmt.Fprintf(&prompt, "\n\n## Conversation %d: %s, in %s (%s), last %s\n\n%s\n", i+1, t.Agent, t.Project, filepath.Base(t.Cwd), t.At.Local().Format("2006-01-02 15:04"), writeups[i])
 	}
 	if !stdin {
 		argv = append(argv, prompt.String())
@@ -221,13 +236,13 @@ func askRecalled(text, question, with, model, effort string, asJSON bool) int {
 	}
 	if asJSON {
 		return emit(struct {
-			Answer string         `json:"answer"`
-			From   []app.Recalled `json:"from"`
+			Answer string   `json:"answer"`
+			From   []thread `json:"from"`
 		}{strings.TrimSpace(string(answer)), found})
 	}
 	fmt.Printf("%s\n\n", strings.TrimSpace(string(answer)))
-	for i, r := range found {
-		fmt.Printf("%d  %s  %s  cd %s && %s\n", i+1, r.At.Local().Format("2006-01-02 15:04"), filepath.Base(r.Cwd), r.Cwd, a.ResumeCommand(r.Agent, r.Session))
+	for i, t := range found {
+		fmt.Printf("%d  %s  %s  cd %s && %s\n", i+1, t.At.Local().Format("2006-01-02 15:04"), filepath.Base(t.Cwd), t.Cwd, t.Resume)
 	}
 	return exitOK
 }

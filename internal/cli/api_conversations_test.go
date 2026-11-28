@@ -348,7 +348,8 @@ func TestRecallAskAnswersFromTheConversationsThatMentionIt(t *testing.T) {
 	if _, code := printed(t, "recall", "sign-in", "--with", "pi"); code != exitUsage {
 		t.Errorf("--with and no question: exit %d", code)
 	}
-	if _, code := printed(t, "recall", "--all", "sign-in", "--ask", "why?"); code != exitUsage {
-		t.Errorf("--all with --ask: exit %d", code)
+	if said, code := printed(t, "recall", "--all", "sign-in", "--ask", "why?", "--with", "pi", "--model", "anthropic/claude-sonnet-5"); code != exitOK || string(said) != "no conversation mentions it\n" {
+		// (every project's; one in a temporary folder, as this one is, is none)
+		t.Errorf("--all with --ask: said %q, exit %d", said, code)
 	}
 }

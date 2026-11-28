@@ -46,8 +46,9 @@ mia recall sign-in --ask "what did we decide about the cookie?"
 mia recall sign-in --ask "what did we decide?" --with codex --model gpt-6-luna
 ```
 
-`--ask` answers a question from this repository's conversations that
-mention the words: the newest five, each written out as a handoff is —
+`--ask` answers a question from the conversations that mention the
+words — this repository's, or with `--all`, or outside any repository,
+every project's on this computer: the newest five, each written out as a handoff is —
 what was said and each thing done — handed with the question and
 nothing else to claude, or the agent `--with` names, asked it alone:
 `claude -p`, `codex exec` (read-only, nothing kept), `pi -p` (no tools,
@@ -58,7 +59,7 @@ answers nothing has failed. It prints the answer, which names each
 conversation by its number, then those conversations, numbered, with the
 line that goes on with each. A conversation too long to hand over whole
 is the turns around where the words come up, the latest first. The agent
-runs in a folder of its own, so the question is not itself one of the
+runs in a folder of its own, so the question is not itself one of a
 repository's conversations, and it reads nothing but what it is given.
 
 ```bash
