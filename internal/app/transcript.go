@@ -802,7 +802,7 @@ func (t transcripts) asides(in folders) map[string]time.Time {
 	return found
 }
 
-// aside is what was asked and said in a subagent's transcript, the folder it was in, and the
+// aside is what was asked and said in a subagent's transcript, and the files it changed, the folder it was in, and the
 // conversation that sent it.
 func (t transcripts) aside(file string) (session, cwd string, said []spoke) {
 	var is about
@@ -812,6 +812,8 @@ func (t transcripts) aside(file string) (session, cwd string, said []spoke) {
 	_, _ = t.read(file, mark{}, &is, func(turn Turn) {
 		if (turn.Kind == turnAsked || turn.Kind == turnSaid) && turn.Text != "" {
 			said = append(said, spoke{At: turn.At, Text: turn.Text}) // no turn of the conversation itself, and the agent's words
+		} else if line := changedLine(turn, is.Cwd); line != "" {
+			said = append(said, spoke{At: turn.At, Text: line})
 		}
 	}, nil)
 	return filepath.Base(filepath.Dir(filepath.Dir(file))), is.Cwd, said

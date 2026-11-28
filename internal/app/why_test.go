@@ -99,3 +99,45 @@ func TestRecallFindsTheConversationYouSaidItIn(t *testing.T) {
 		}
 	}
 }
+
+func TestRecallFindsTheConversationThatEditedAFile(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.New(t)
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	cwd := repo.Root + ".kijenge"
+	project := filepath.Join(claude, "projects", regexp.MustCompile(`[^a-zA-Z0-9]`).ReplaceAllString(cwd, "-"))
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	line := func(kind, content string) string {
+		return fmt.Sprintf(`{"type":%q,"sessionId":"edits","cwd":%q,"timestamp":"2026-11-02T10:00:00Z","message":{"content":%s}}`+"\n", kind, cwd, content)
+	}
+	edit := fmt.Sprintf(`[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":%q,"old_string":"a","new_string":"b"}},{"type":"tool_use","id":"t2","name":"Read","input":{"file_path":%q}}]`,
+		cwd+"/internal/poll/poll.go", cwd+"/internal/seen/seen.go")
+	if err := os.WriteFile(filepath.Join(project, "edits.jsonl"), []byte(line("user", `"make it quicker"`)+line("assistant", edit)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sub := filepath.Join(project, "edits", "subagents")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	subEdit := fmt.Sprintf(`[{"type":"tool_use","id":"t3","name":"Write","input":{"file_path":%q,"content":"x"}}]`, cwd+"/internal/tick/tick.go")
+	if err := os.WriteFile(filepath.Join(sub, "agent-1.jsonl"), []byte(line("assistant", subEdit)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.Open(repo.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := a.Recall("internal/poll", 10)
+	if len(got) != 1 || got[0].Session != "edits" || got[0].Yours || !strings.Contains(got[0].Line, "Edited internal/poll/poll.go") {
+		t.Fatalf("the conversation that edited it, by its path from the worktree: %+v", got)
+	}
+	if got := a.Recall("tick/tick.go", 10); len(got) != 1 || got[0].Session != "edits" || !strings.Contains(got[0].Line, "Wrote internal/tick/tick.go") {
+		t.Errorf("a file its subagent wrote finds the conversation that sent it: %+v", got)
+	}
+	if got := a.Recall("seen.go", 10); len(got) != 0 {
+		t.Errorf("a file only read is not one it changed: %+v", got)
+	}
+}

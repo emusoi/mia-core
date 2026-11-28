@@ -9,6 +9,10 @@ on GitHub; a tag without its section is not released.
 
 ### Added
 
+- **`mia recall` by a file.** A path finds the conversations whose agent
+  edited or wrote a file there — `mia recall internal/poll` — as the words
+  said do, in the one list too. See
+  [Conversations](conversations.md#finding-one).
 - **One list in tmux.** `prefix k` (⌘K) opens one list in which what is
   typed says what Enter does: who waits and who works, a project's
   worktrees (`project/`), any worktree by name, an answer by its number,

@@ -31,12 +31,16 @@ type Recalled struct {
 // tools' output that is most of a transcript, as it stood when the conversation was last
 // written to.
 type spoken struct {
+	Format int // recallFormat when it was read; one read by an older mia is read again
 	Active time.Time
 	Last   int // the last turn read
 	Turns  []spoke
 	// Of a subagent's transcript, kept by its file: the conversation that sent it and its folder.
 	Session, Cwd string
 }
+
+// recallFormat is what spoken keeps: 1 added the files the agent edited and wrote.
+const recallFormat = 1
 
 type spoke struct {
 	N     int
@@ -82,8 +86,8 @@ func (a *App) Recall(text string, limit int) []Recalled {
 				s := kept[key]
 				seen[key] = true
 				mu.Unlock()
-				if s == nil {
-					s = &spoken{}
+				if s == nil || s.Format != recallFormat {
+					s = &spoken{Format: recallFormat}
 				}
 				if active := instant(h.Active); len(s.Turns) == 0 || !s.Active.Equal(active) {
 					// (Its last turn again too: it may have been read while it was being written.)
@@ -93,6 +97,8 @@ func (a *App) Recall(text string, limit int) []Recalled {
 						for _, t := range turns {
 							if (t.Kind == turnAsked || t.Kind == turnSaid) && t.Text != "" {
 								s.Turns = append(s.Turns, spoke{N: t.N, At: t.At, Yours: t.Kind == turnAsked, Text: t.Text})
+							} else if line := changedLine(t, h.Cwd); line != "" {
+								s.Turns = append(s.Turns, spoke{N: t.N, At: t.At, Text: line})
 							}
 							s.Last = max(s.Last, t.N)
 						}
@@ -119,8 +125,8 @@ func (a *App) Recall(text string, limit int) []Recalled {
 				s := kept[key]
 				seen[key] = true
 				mu.Unlock()
-				if s == nil || !s.Active.Equal(written) {
-					s = &spoken{Active: written}
+				if s == nil || s.Format != recallFormat || !s.Active.Equal(written) {
+					s = &spoken{Format: recallFormat, Active: written}
 					s.Session, s.Cwd, s.Turns = its.aside(file)
 					mu.Lock()
 					kept[key], changed = s, true
@@ -169,6 +175,21 @@ func (a *App) Recall(text string, limit int) []Recalled {
 		found[i].Worktree, _ = a.worktreeOf(found[i].Cwd, records)
 	}
 	return found
+}
+
+// changedLine is a tool turn that changed a file, its path from the folder the conversation
+// was in: "Edited internal/app/app.go +2 −1", which recall finds by the path; "" for any other.
+// ponytail: a codex patch of several files names none ("Edited 3 files"), so it is not found by
+// them; keep each patch's files on its Turn if that is missed.
+func changedLine(t Turn, cwd string) string {
+	if t.Kind != turnTool || t.File == "" || !(strings.HasPrefix(t.Text, "Edited ") || strings.HasPrefix(t.Text, "Wrote ")) {
+		return ""
+	}
+	file := t.File
+	if rel, err := filepath.Rel(cwd, file); err == nil && filepath.IsAbs(file) && !strings.HasPrefix(rel, "..") {
+		file = rel
+	}
+	return strings.Replace(t.Text, filepath.Base(t.File), file, 1)
 }
 
 // mentions is the turn of it that holds needle: your own words over the agent's, the latest of

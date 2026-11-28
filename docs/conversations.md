@@ -11,6 +11,7 @@ again, take it up, or hand it to another agent.
 ```bash
 mia recall retry loop         # the conversations of this repository that mention it
 mia recall --all retry loop   # every project, on this computer and every machine
+mia recall internal/poll      # the conversations whose agent edited or wrote a file there
 ```
 
 ```
@@ -20,7 +21,9 @@ mia recall --all retry loop   # every project, on this computer and every machin
 ```
 
 Each found one is the folder it was had in, where the words came up —
-your own words over the agent's — and the line that goes on with it. The
+your own words over the agent's — and the line that goes on with it. A
+file the agent edited or wrote counts as its words, by its path from the
+worktree: `Edited internal/poll/poll.go +12 −3`; one it only read does not. The
 ten newest come first. The words are looked for as they are typed, in any
 case: a phrase, an error message, a name. Run outside any repository,
 `mia recall` looks everywhere, as `--all` does.
