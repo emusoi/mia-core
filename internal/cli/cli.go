@@ -136,7 +136,7 @@ func Run(args []string) int {
 	case "asks": // who waits on you, in every project
 		return cmdAsks(rest, asJSON)
 	case "machine", "machines", "runtime":
-		if len(rest) == 0 || (rest[0] != "attach" && rest[0] != "poll" && rest[0] != "link") {
+		if len(rest) == 0 || (rest[0] != "poll" && rest[0] != "link") {
 			return cmdRuntime(rest, asJSON)
 		}
 	case "plugin", "plugins":
@@ -203,8 +203,6 @@ func Run(args []string) int {
 		return cmdTmuxNext(a, rest[1:])
 	case "signal", "signals":
 		return cmdSignal(a, rest, asJSON)
-	case "away":
-		return cmdAway(a, rest)
 	case "move":
 		return cmdMove(a, rest)
 	case "archive":
@@ -365,7 +363,7 @@ func Run(args []string) int {
 			fmt.Printf("%s has this repository at ~/%s, its base branch pushed\n", machine.Name, dir)
 			return exitOK
 		}
-		return cmdAttachOn(a, rest[1:])
+		return exitUsage
 	case "new":
 		return cmdNew(a, rest, asJSON)
 	case "config":
@@ -860,8 +858,8 @@ func cmdShell(a *app.App, args []string) int {
 		return usageErr("mia shell [--popup | --view <name>] [worktree]")
 	}
 	if name, on, ok := strings.Cut(target, "@"); ok && name != "" {
-		if os.Getenv("TMUX") != "" {
-			return exitFor(handOver(a, name+"@"+on))
+		if os.Getenv("TMUX") != "" { // the session there, as a window here, named for it
+			return exitFor(openThere(a, name, on))
 		}
 		return cmdAttachOn(a, []string{name + "@" + on})
 	}

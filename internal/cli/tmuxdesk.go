@@ -188,8 +188,8 @@ func apiSaid(self string, into any, query ...string) error {
 }
 
 // cmdHand is mia hand [--window <index>] <agent> [--model m] [--effort e] [--account a]: the
-// conversation of the window in front (or the one named) goes on with another agent, as
-// `mia conversation continue --from <window> --with <agent>` does it.
+// conversation of the window in front (or the one named) goes on with another agent; one
+// picked by its id is `mia conversation continue <id> --with <agent>`.
 func cmdHand(a *app.App, args []string, asJSON bool) int {
 	const form = "mia hand [--window <index>] <agent> [--model <model>] [--effort <effort>] [--account <account>]"
 	window := takeValue(&args, "--window")

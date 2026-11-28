@@ -12,30 +12,35 @@ import (
 	"github.com/emusoi/mia-core/internal/run"
 )
 
-// handOver gives this terminal to the machine's tmux: the client here
-// detaches and ssh attaches the worktree's session there, so every tmux key
-// — a new window, a split — acts on that machine, as if it were this one.
-// Detaching there brings back the session this terminal was in.
-func handOver(a *app.App, target string) error {
-	_, on, _ := strings.Cut(target, "@")
-	if _, err := a.Runtimes.Get(on); err != nil {
-		return err
-	}
-	back, err := run.Local("tmux").Capture("display-message", "-p", "#{socket_path}\t#{session_name}")
+// openThere opens the session of a worktree on a machine as a window of the session here,
+// named worktree@machine, or goes to that window when it is open already.
+func openThere(a *app.App, name, on string) error {
+	line, err := attachLine(a, name, on)
 	if err != nil {
 		return err
 	}
-	socket, session, _ := strings.Cut(strings.TrimSpace(back), "\t")
-	self, err := os.Executable()
-	if err != nil {
-		return err
+	tmux, window := run.Local("tmux"), name+"@"+on
+	if _, err := tmux.Combined("select-window", "-t", ":="+window); err == nil {
+		return nil
 	}
-	away := "cd " + run.ShellJoin([]string{a.Root}) + " && " + run.ShellJoin([]string{self, "away", target, session, "--back", socket})
-	out, err := run.Local("tmux").Combined("detach-client", "-E", away)
-	if err != nil {
-		return fmt.Errorf("hand over to %s: %s", on, strings.TrimSpace(out))
+	if out, err := tmux.Combined("new-window", "-n", window, line); err != nil {
+		return fmt.Errorf("tmux new-window: %s", strings.TrimSpace(out))
 	}
 	return nil
+}
+
+// attachLine is the line of shell that opens a worktree's session on a machine in the
+// terminal it runs in: ssh, with a terminal, to the machine's mia.
+func attachLine(a *app.App, name, on string) (string, error) {
+	machine, err := a.Runtimes.Get(on)
+	if err != nil {
+		return "", err
+	}
+	argv, err := a.AttachArgv(machine, name)
+	if err != nil {
+		return "", err
+	}
+	return run.ShellJoin(argv), nil
 }
 
 const tmuxMarker = "# mia: status line and popups"

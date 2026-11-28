@@ -24,15 +24,15 @@ shows a command's usage, and every reading command takes `--json`.
 | `mia new --pr <number> [--remote <remote>]` | a worktree at a pull request's head |
 | `mia open [worktree] [--in <cursor\|code\|zed\|idea\|subl\|xcode\|finder\|terminal>]` | open it in your editor, an IDE, Finder or a terminal |
 | `mia path [worktree\|stack\|project\|project/worktree]` | print a path, for scripts; with nothing, the main checkout |
-| `mia project ls [project]` · `mia project cd <worktree>` | a project's worktrees, here or by name, and the way into one; also `mia p`, `mia pj`, `mia prj` |
+| `mia project ls [project]` | a project's worktrees, here or by name; also `mia p`, `mia pj`, `mia prj` |
 | `mia rename <worktree> <name>` | give a worktree another name; its session follows now, its container on its next start |
 | `mia resurrect [--dry-run] [--list] [--ask] [<worktree>…]` | open sessions again after tmux went down, or any named: windows, programs, each claude on its own conversation; `--list` shows all remembered |
 | `mia review [<range> \| pr <number> \| w]` | the review sawa keeps of the worktree, as an app mia desk draws over the pane. [Automation](api.md#mia-review) |
 | `mia rm [--force] [--stop-running] [--branch] <worktree>` | remove a worktree and its name; `--force` even with uncommitted changes, `--stop-running` ending its session, `--branch` its branch too |
 | `mia run <worktree>[@machine] <cmd…>` | run a command once in a worktree, here or on a machine |
 | `mia setup [worktree]` | run the configured setup again |
-| `mia shell [--popup \| --view <name>] [worktree]` | attach to a worktree's session; `--view` at this terminal's own size and window; `name@machine` attaches there |
-| `mia shell-init <zsh\|bash\|fish>` | the shell function that lets `mia cd` change folder, and completion: `eval "$(mia shell-init zsh)"` in your rc |
+| `mia shell [--popup \| --view <name>] [worktree]` | attach to a worktree's session; `--view` at this terminal's own size and window; `name@machine` opens that machine's session, in tmux as a window here |
+| `mia shell-init <zsh\|bash\|fish>` | the shell function that lets `mia cd` change folder, and completion, and in zsh the [prompt marks](tmux.md#prompt-marks): `eval "$(mia shell-init zsh)"` in your rc |
 | `mia star [worktree]` | star it, or unstar it; `mia gc` leaves a starred one alone |
 | `mia unarchive <name>` | bring an archived worktree back as it was, under its old name when that is free |
 | `mia window [ls] [worktree]` | a worktree's windows. [Worktrees](worktrees.md) |
@@ -71,7 +71,6 @@ shows a command's usage, and every reading command takes `--json`.
 | `mia main say <text…>` · `press <keys…>` | type a message and submit it, or type keys with no Enter to pick an option. [The main agent](main.md#saying-something-to-it) |
 | `mia main model <model> [--effort <e>]` · `switch --agent <agent> [--model <m>] [--effort <e>]` | switch its model while it runs, or have it go on as another agent |
 | `mia role [ls]` · `mia role show\|path <name>` | the [roles](agents.md#a-role): setups with opening instructions, files of yours |
-| `mia shell-integration zsh` | the zsh lines that mark each prompt for tmux. [Prompt marks](tmux.md#prompt-marks) |
 | `mia stack [--in <worktree>] [show]` | the stack and its layers. [Stacks](stacks.md) |
 | `mia stack go <layer>\|name <name>\|track <branch> <parent>\|sync\|merge <layer> [onto <layer>]\|restack\|diff\|rm […]` | work on the stack |
 | `mia tmux [install\|uninstall]` | print, add or take out mia's part of `~/.tmux.conf`. [mia in tmux](tmux.md) |
@@ -96,7 +95,6 @@ shows a command's usage, and every reading command takes `--json`.
 | `mia machine shell <name>` | a shell on it |
 | `mia machine ship <name>` | put this mia on it. [Machines](machines.md#shipping-mia) |
 | `mia machine link <name>` | give it this repository, its base branch pushed |
-| `mia machine attach <worktree>@<name>` | attach to that worktree's session there |
 | `mia machine open <name> <port>` | open that port of it in the browser |
 
 ## Records

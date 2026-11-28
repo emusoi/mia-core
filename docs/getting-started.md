@@ -10,8 +10,8 @@ mia runs on macOS and Linux and needs git and
 go install github.com/emusoi/mia-core/cmd/mia@latest
 ```
 
-Add this to your shell's rc file, for `mia cd` and completion
-(`bash` and `fish` work too):
+Add this to your shell's rc file, for `mia cd`, completion and, in zsh,
+the prompt marks tmux jumps between (`bash` and `fish` work too):
 
 ```bash
 eval "$(mia shell-init zsh)"

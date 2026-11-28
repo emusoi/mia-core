@@ -235,10 +235,9 @@ func cmdProjects(asJSON bool) int {
 }
 
 // cmdProject is `mia project` (`prj`, `p`): `ls [project]` its worktrees (the project here,
-// or the one named), `cd <worktree>` the path of one of the project here, for the shell
-// function to go to.
+// or the one named).
 func cmdProject(args []string, asJSON bool) int {
-	const form = "mia p ls [project]  ·  mia p cd <worktree>   (also: mia project, mia pj, mia prj)"
+	const form = "mia p ls [project]   (also: mia project, mia pj, mia prj)"
 	asJSON = take(&args, "--json") || asJSON
 	sub := "ls"
 	if len(args) > 0 {
@@ -269,16 +268,6 @@ func cmdProject(args []string, asJSON bool) int {
 			return fail(err)
 		}
 		return cmdList(a, asJSON)
-	case "cd", "path":
-		if len(args) != 1 {
-			return usageErr(form)
-		}
-		path, err := worktreeIn(here, args[0])
-		if err != nil {
-			return fail(err)
-		}
-		fmt.Println(path)
-		return exitOK
 	}
 	return usageErr(form)
 }

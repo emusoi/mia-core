@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -13,11 +14,6 @@ const zshInit = `mia() {
     cd)
       local __mia_dir
       __mia_dir="$(command mia path "${@:2}")" && cd "$__mia_dir" && { [ -z "$TMUX" ] || [ -z "$2" ] || command mia go --quiet "$__mia_dir"; } ;;
-    project|prj|pj|p)
-      if [ "$2" = cd ]; then
-        local __mia_dir
-        __mia_dir="$(command mia project cd "${@:3}")" && cd "$__mia_dir" && { [ -z "$TMUX" ] || command mia go --quiet "$__mia_dir"; }
-      else command mia "$@"; fi ;;
     *) command mia "$@" ;;
   esac
 }
@@ -39,11 +35,6 @@ const bashInit = `mia() {
     cd)
       local dir
       dir="$(command mia path "${@:2}")" && cd "$dir" && { [ -z "$TMUX" ] || [ -z "$2" ] || command mia go --quiet "$dir"; } ;;
-    project|prj|pj|p)
-      if [ "$2" = cd ]; then
-        local dir
-        dir="$(command mia project cd "${@:3}")" && cd "$dir" && { [ -z "$TMUX" ] || command mia go --quiet "$dir"; }
-      else command mia "$@"; fi ;;
     *) command mia "$@" ;;
   esac
 }
@@ -62,12 +53,6 @@ const fishInit = `function mia
   switch "$argv[1]"
     case cd
       set -l dir (command mia path $argv[2..-1]); and cd $dir; and if set -q TMUX; and set -q argv[2]; command mia go --quiet $dir; end
-    case project prj pj p
-      if test "$argv[2]" = cd
-        set -l dir (command mia project cd $argv[3..-1]); and cd $dir; and if set -q TMUX; command mia go --quiet $dir; end
-      else
-        command mia $argv
-      end
     case '*'
       command mia $argv
   end
@@ -84,8 +69,8 @@ func cmdShellInit(args []string) int {
 		shell = base[strings.LastIndex(base, "/")+1:]
 	}
 	switch shell {
-	case "zsh":
-		fmt.Print(zshInit)
+	case "zsh": // and the prompt marks, so one line in the zshrc is all of it
+		_, _ = io.WriteString(os.Stdout, zshInit+zshIntegration)
 	case "bash":
 		fmt.Print(bashInit)
 	case "fish":

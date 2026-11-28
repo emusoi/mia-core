@@ -77,7 +77,6 @@ conversation <id>` reads one as turns: see
 ```bash
 mia hand codex                                                # the window in front's conversation, on with codex
 mia conversation continue 23f98c02-c52b-4de9-8c69-b322eb153bff --with codex
-mia conversation continue --from claude --with pi             # the one window claude has open, here
 mia conversation continue 23f98c02-… --with opencode --dry-run   # only says: the file, the window, the message
 ```
 

@@ -67,12 +67,11 @@ A worktree on a machine is named `<worktree>@<machine>`:
 mia shell kijenge@fedora                     # its session
 mia run kijenge@fedora make test             # a command in it, once
 mia window new kijenge@fedora claude         # every mia window verb
-mia machine attach kijenge@fedora            # its session, in this terminal, over ssh
 ```
 
-The machine's own mia answers each. In tmux, `mia shell` hands this
-terminal over to the session there; detached there, it comes back to the
-session it left.
+The machine's own mia answers each. In tmux, `mia shell` opens the
+session there as a window here, named `kijenge@fedora`, over ssh; run
+again, it goes to that window. Outside tmux it is this terminal's.
 
 In tmux:
 

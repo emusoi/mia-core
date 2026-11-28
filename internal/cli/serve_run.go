@@ -54,7 +54,7 @@ func notServed(args []string) string {
 			return "attaches the terminal it is typed in"
 		}
 	case "machine", "machines", "runtime":
-		if sub == "attach" || sub == "shell" {
+		if sub == "shell" {
 			return "attaches the terminal it is typed in"
 		}
 	case "env":

@@ -141,7 +141,8 @@ func TestConversationContinueDryRunSaysWhatItWouldDo(t *testing.T) {
 	for _, args := range [][]string{
 		{"conversation", "continue", "c1"},                                        // with no agent
 		{"conversation", "continue", "--with", "codex"},                           // of no conversation
-		{"conversation", "continue", "c1", "--from", "claude", "--with", "codex"}, // said two ways
+		{"conversation", "continue", "c1", "--from", "claude", "--with", "codex"}, // --from is gone: a window's own is mia hand's
+		{"conversation", "continue", "--from", "claude", "--with", "codex"},       // and with no id, nothing is said
 		{"conversation", "continue", main, "c1", "--with", "codex"},               // a worktree is not said first
 		{"conversation", "resume", "c1", "--with", "codex"},                       // resume goes on with its own
 		{"conversation", "resume", "c1", "--dry-run"},                             // and has no dry run
@@ -152,10 +153,10 @@ func TestConversationContinueDryRunSaysWhatItWouldDo(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{
-		{"conversation", "continue", "c1", "--with", "nobody", "--dry-run"},           // an agent mia does not know
-		{"conversation", "continue", "c1", "--with", "claude", "--dry-run"},           // the agent it is with: its own resume loses nothing
-		{"conversation", "continue", "c9", "--with", "codex", "--dry-run"},            // no such conversation
-		{"conversation", "continue", "--from", "claude", "--with", "codex", "--json"}, // a window that has none open
+		{"conversation", "continue", "c1", "--with", "nobody", "--dry-run"}, // an agent mia does not know
+		{"conversation", "continue", "c1", "--with", "claude", "--dry-run"}, // the agent it is with: its own resume loses nothing
+		{"conversation", "continue", "c9", "--with", "codex", "--dry-run"},  // no such conversation
+		{"hand", "--window", "claude", "codex", "--json"},                   // a window that has none open
 	} {
 		if data, code := printed(t, args...); code != exitFailed || len(data) != 0 {
 			t.Errorf("%v: exit %d, printed %s", args, code, data)

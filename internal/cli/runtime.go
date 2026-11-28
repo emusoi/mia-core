@@ -152,19 +152,19 @@ func cmdRuntime(args []string, asJSON bool) int {
 		return exitOK
 
 	default:
-		return usageErr("mia machine <list|add|shell|ship|open|attach|rm>")
+		return usageErr("mia machine <list|add|shell|ship|link|open|rm>")
 	}
 }
 
-// cmdAttachOn is `mia machine attach <worktree>@<machine>`: the session of a
+// cmdAttachOn is `mia shell <worktree>@<machine>` outside tmux: the session of a
 // worktree another machine's mia keeps.
 func cmdAttachOn(a *app.App, args []string) int {
 	if len(args) != 1 {
-		return usageErr("mia machine attach <worktree>@<machine>")
+		return usageErr("mia shell <worktree>@<machine>")
 	}
 	name, on, ok := strings.Cut(args[0], "@")
 	if !ok || name == "" {
-		return usageErr("mia machine attach <worktree>@<machine>")
+		return usageErr("mia shell <worktree>@<machine>")
 	}
 	machine, err := a.Runtimes.Get(on)
 	if err != nil {

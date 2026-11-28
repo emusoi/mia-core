@@ -496,7 +496,7 @@ func (m listModel) rows() []listRow {
 			for _, t := range m.away {
 				if strings.TrimSpace(within) == "" || len(closest(strings.TrimSpace(within), []string{t.name + " " + t.branch})) > 0 {
 					rows = append(rows, listRow{mark: "⇄", words: t.name + "  " + t.branch, right: "on " + t.machine, do: func(l listed) error {
-						return l.openIn(m.root, run.ShellJoin([]string{l.self, "machine", "attach", t.name + "@" + t.machine}), t.name+"@"+t.machine)
+						return l.openThere(m.root, t.name, t.machine)
 					}})
 				}
 			}
@@ -736,7 +736,7 @@ func (m listModel) rows() []listRow {
 						if at < 0 {
 							return fmt.Errorf("%s is on %s, and no project here is called that to reach it from", t.Project, t.Machine)
 						}
-						return l.openIn(m.places[at].root, run.ShellJoin([]string{l.self, "machine", "attach", t.Worktree + "@" + t.Machine}), t.Worktree+"@"+t.Machine)
+						return l.openThere(m.places[at].root, t.Worktree, t.Machine)
 					}
 					if err := l.goTo(t.Root, t.Cwd); err != nil {
 						return err
@@ -862,6 +862,20 @@ func (l listed) openIn(dir, runs, name string) error {
 		return fmt.Errorf("tmux new-window: %s", strings.TrimSpace(out))
 	}
 	return nil
+}
+
+// openThere opens the session of a worktree on a machine in a window of the client's session,
+// named worktree@machine: ssh to the machine's mia, from the repository at root.
+func (l listed) openThere(root, name, machine string) error {
+	a, err := app.Open(root)
+	if err != nil {
+		return err
+	}
+	line, err := attachLine(a, name, machine)
+	if err != nil {
+		return err
+	}
+	return l.openIn(root, line, name+"@"+machine)
 }
 
 // leave takes the client to the session it was in before, or the next: for when the session it

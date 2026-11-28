@@ -131,13 +131,8 @@ taken. A window you rename keeps its name.
 
 ## Prompt marks
 
-Add this to your zshrc:
-
-```zsh
-eval "$(mia shell-integration zsh)"
-```
-
-mia only prints it; your zshrc is yours. It marks where each prompt is
+The line [Getting started](getting-started.md#install) puts in your zshrc,
+`eval "$(mia shell-init zsh)"`, brings them. It marks where each prompt is
 and where each command's output starts, with the command's exit status
 (OSC 133), and says the folder the shell is in (OSC 7). In tmux's copy
 mode, `send -X previous-prompt` and `send -X next-prompt` then jump from

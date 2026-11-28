@@ -28,6 +28,8 @@ if [[ -o interactive && -t 1 && -z ${_mia_shell_integration-} ]]; then
 fi
 `
 
+// ponytail: kept out of mia help for the rc files that still run it; mia shell-init zsh
+// writes the same marks, guarded against being sourced twice.
 func cmdShellIntegration(args []string) int {
 	if len(args) != 1 || args[0] != "zsh" {
 		return usageErr(shellIntegrationUsage)

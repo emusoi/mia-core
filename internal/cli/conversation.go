@@ -6,24 +6,21 @@ import (
 	"github.com/emusoi/mia-core/internal/app"
 )
 
-const conversationVerbUsage = "mia conversation resume <id> [--worktree <name>] [--in <worktree>] [--model <model>] [--effort <effort>] [--account <account>]  ·  mia conversation continue <id> --with <agent> [--worktree <name>] [--model <model>] [--effort <effort>] [--account <account>] [--dry-run]  ·  mia conversation continue --from <window> --with <agent> [--worktree <name>] …"
+const conversationVerbUsage = "mia conversation resume <id> [--worktree <name>] [--in <worktree>] [--model <model>] [--effort <effort>] [--account <account>]  ·  mia conversation continue <id> --with <agent> [--worktree <name>] [--model <model>] [--effort <effort>] [--account <account>] [--dry-run]   (the window in front's conversation: mia hand <agent>)"
 
 func cmdConversation(a *app.App, args []string, asJSON bool) int {
 	from, in, with := takeValue(&args, "--worktree"), takeValue(&args, "--in"), takeValue(&args, "--with")
 	model, effort, account := takeValue(&args, "--model"), takeValue(&args, "--effort"), takeValue(&args, "--account")
-	window, dry := takeValue(&args, "--from"), take(&args, "--dry-run")
+	dry := take(&args, "--dry-run")
 	if len(args) > 0 && args[0] == "continue" {
-		// one conversation, said one way: its id, or the window that has it open
-		if with == "" || in != "" || (len(args) == 2) == (window != "") || len(args) > 2 {
+		// one conversation, said by its id (a window's own is `mia hand`'s)
+		if with == "" || in != "" || len(args) != 2 {
 			return usageErr(conversationVerbUsage)
 		}
-		want := app.Continue{Worktree: from, Window: window, With: with, Model: model, Effort: effort, Account: account, DryRun: dry}
-		if len(args) == 2 {
-			want.ID = args[1]
-		}
+		want := app.Continue{Worktree: from, ID: args[1], With: with, Model: model, Effort: effort, Account: account, DryRun: dry}
 		return continueConversation(a, want, asJSON)
 	}
-	if len(args) != 2 || args[0] != "resume" || with != "" || window != "" || dry {
+	if len(args) != 2 || args[0] != "resume" || with != "" || dry {
 		return usageErr(conversationVerbUsage)
 	}
 	done, err := a.ResumeConversation(args[1], from, in, model, effort, account)

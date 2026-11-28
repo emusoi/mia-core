@@ -745,6 +745,14 @@ on GitHub; a tag without its section is not released.
   by a window back at its shell as a claude is.
 ### Removed
 
+- **Second ways to say the same thing.** `mia shell-integration zsh` is
+  in `mia shell-init zsh`, so the zshrc needs one line (an rc file that
+  still runs the old one keeps working); `mia project cd`, which
+  `mia cd` and `mia path` already are; `mia conversation continue --from
+  <window>`, which `mia hand <agent>` is; and `mia machine attach`, now
+  that `mia shell kijenge@fedora` in tmux opens that machine's session as
+  a window here, where it gave it the whole terminal.
+
 - **The keys and commands the one list does the work of.** `prefix
   space` (⌘⇧J, the radar), `prefix n` (⌘N, a new worktree), `prefix m`
   (mia's menu) and `prefix e` (⌘., this window's menu); `mia radar`
