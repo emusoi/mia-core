@@ -28,7 +28,8 @@ on GitHub; a tag without its section is not released.
   one `exec` calling `tools.exec_command` and `tools.apply_patch`, where
   mia read only the older calls of each and said "Used exec": its chat,
   handoffs and recall now have the commands it ran and the files it
-  changed, and the tool it used of any other.
+  changed, its patches in quotes or backticks, and the tool it used of
+  any other.
 - **One list in tmux.** `prefix k` (⌘K) opens one list in which what is
   typed says what Enter does: who waits and who works, a project's
   worktrees (`project/`), any worktree by name, an answer by its number,

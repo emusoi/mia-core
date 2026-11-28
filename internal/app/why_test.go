@@ -236,17 +236,18 @@ func TestACodexExecScriptIsWhatItRanOrChanged(t *testing.T) {
 		exec("k2", `text(await tools.apply_patch("*** Begin Patch\n*** Update File: cmd/flag.go\n@@\n-old\n+new\n*** End Patch"));
 const patch = "*** Begin Patch\n*** Update File: cmd/flag.go\n@@\n-a\n+b\n*** Add File: docs/flag.md\n+the flag\n*** End Patch";
 text(await tools.apply_patch(patch));`),
-		exec("k3", "text(await tools.view_image({path:`/tmp/shot.png`}));"))
+		exec("k3", "text(await tools.view_image({path:`/tmp/shot.png`}));"),
+		exec("k4", "text(await tools.apply_patch(String.raw`*** Begin Patch\n*** Add File: docs/raw.md\n+a \\s match\n+and \\` one\n*** End Patch`));"))
 	a, err := app.Open(repo.Root)
 	if err != nil {
 		t.Fatal(err)
 	}
 	turns, err := a.ConversationTurns("x1", 0)
-	if err != nil || len(turns) != 4 {
+	if err != nil || len(turns) != 5 {
 		t.Fatalf("turns %+v, %v", turns, err)
 	}
-	if turns[1].Text != `Ran rg -n "flag" cmd; sed -n '1,40p' cmd/flag.go` || turns[2].Text != "Edited 2 files +3 −2" || turns[3].Text != "Used view_image" {
-		t.Errorf("what each exec did: %q %q %q", turns[1].Text, turns[2].Text, turns[3].Text)
+	if turns[1].Text != `Ran rg -n "flag" cmd; sed -n '1,40p' cmd/flag.go` || turns[2].Text != "Edited 2 files +3 −2" || turns[3].Text != "Used view_image" || turns[4].Text != "Edited raw.md +2 −0" {
+		t.Errorf("what each exec did: %q %q %q %q", turns[1].Text, turns[2].Text, turns[3].Text, turns[4].Text)
 	}
 	if got := a.Recall("docs/flag.md", 10); len(got) != 1 || !strings.Contains(got[0].Line, "Edited 2 files +3 −2: cmd/flag.go, docs/flag.md") {
 		t.Errorf("found by a file it changed: %+v", got)

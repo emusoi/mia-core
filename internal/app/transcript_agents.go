@@ -327,17 +327,18 @@ func codexTool(e codexEntry) Turn {
 
 // In a codex exec script, scriptCommand is a command it runs, its string as JavaScript writes
 // it: tools.exec_command({cmd:"…"}); scriptPatch a patch, handed to tools.apply_patch or put
-// in a const for it first; scriptTool any tool it calls.
+// in a const for it first, and scriptRaw one in backticks; scriptTool any tool it calls.
 var (
 	scriptCommand = regexp.MustCompile(`tools\.exec_command\(\s*\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")`)
 	scriptPatch   = regexp.MustCompile(`"\*\*\* Begin Patch(?:[^"\\]|\\.)*"`)
+	scriptRaw     = regexp.MustCompile("`(\\*\\*\\* Begin Patch(?:[^`\\\\]|\\\\.)*)`") // in backticks, String.raw or not
 	scriptTool    = regexp.MustCompile(`tools\.(\w+)\(`)
 )
 
 // codexScript says a codex exec, a script of calls of its tools, in a line: the files its
 // patches change, or else the commands it runs, or else the first tool it uses; not ok for a
 // script that uses none.
-// ponytail: a string in single quotes or backticks is not read; the script is "Used exec" then.
+// ponytail: a command in single quotes or backticks is not read; the script is "Used exec" then.
 func codexScript(script string, at time.Time) (Turn, bool) {
 	var commands, patches []string
 	read := func(quoted string, into *[]string) {
@@ -351,6 +352,9 @@ func codexScript(script string, at time.Time) (Turn, bool) {
 	}
 	for _, quoted := range scriptPatch.FindAllString(script, -1) {
 		read(quoted, &patches)
+	}
+	for _, m := range scriptRaw.FindAllStringSubmatch(script, -1) {
+		patches = append(patches, m[1]) // ponytail: read as written; an escape in it changes no file name or line count
 	}
 	switch {
 	case len(patches) > 0:
