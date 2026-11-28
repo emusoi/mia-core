@@ -10,7 +10,7 @@ on GitHub; a tag without its section is not released.
 ### Added
 
 - **`mia recall --ask`.** `mia recall sign-in --ask "what did we
-  decide?"` has claude — or codex, pi or agy, `--with` one — answer from the conversations that mention the
+  decide?"` has claude — or codex, pi, agy or opencode, `--with` one — answer from the conversations that mention the
   words, each written out as a handoff is, the turns around the words of
   one too long, and says which conversation each part comes from. See
   [Conversations](conversations.md#finding-one).

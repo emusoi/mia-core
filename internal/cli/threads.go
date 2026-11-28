@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -211,6 +212,9 @@ func askRecalled(text, question, with, model, effort string, asJSON bool) int {
 		asked.Stdin = strings.NewReader(prompt.String())
 	}
 	answer, err := asked.Output()
+	if err == nil && strings.TrimSpace(string(answer)) == "" {
+		err = errors.New("it answered nothing") // opencode, its model failing, still exits 0
+	}
 	if err != nil {
 		os.Stderr.WriteString(said.String())
 		return fail(fmt.Errorf("%s: %w", with, err))

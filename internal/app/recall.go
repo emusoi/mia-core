@@ -361,11 +361,14 @@ func (a *App) Writeup(r Recalled, needle string, budget int) (string, error) {
 var askedAlone = map[string]struct {
 	argv  []string
 	stdin bool
+	with  func(model, effort string) []string // its model and effort so, where not as it is started
 }{
-	"claude": {[]string{"claude", "-p"}, true},
-	"codex":  {[]string{"codex", "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only"}, true},
-	"pi":     {[]string{"pi", "-p", "--no-session", "--no-tools"}, true},
-	"agy":    {[]string{"agy", "-p"}, false},
+	"claude": {argv: []string{"claude", "-p"}, stdin: true},
+	"codex":  {argv: []string{"codex", "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only"}, stdin: true},
+	"pi":     {argv: []string{"pi", "-p", "--no-session", "--no-tools"}, stdin: true},
+	"agy":    {argv: []string{"agy", "-p"}},
+	// archived, its session is in none of its lists; it is started as mini, which run is not
+	"opencode": {argv: []string{"opencode", "run", "--archived"}, stdin: true, with: words([]string{"-m", "%s"}, nil)},
 }
 
 // Asking is the command that asks agent one thing, with a model and an effort — those given,
@@ -378,7 +381,11 @@ func (a *App) Asking(name, model, effort string) (argv []string, stdin bool, err
 		return nil, false, fmt.Errorf("%s answers no question put to it alone — %s do", name, strings.Join(slices.Sorted(maps.Keys(askedAlone)), ", "))
 	}
 	argv = slices.Clone(way.argv)
-	if with := a.agents()[agent].with; with != nil {
+	with := way.with
+	if with == nil {
+		with = a.agents()[agent].with
+	}
+	if with != nil {
 		argv = append(argv, with(cmp.Or(model, a.Config.Agents[name].Model), cmp.Or(effort, a.Config.Agents[name].Effort))...)
 	}
 	return argv, way.stdin, nil

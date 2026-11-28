@@ -51,9 +51,10 @@ mention the words: the newest five, each written out as a handoff is —
 what was said and each thing done — handed with the question and
 nothing else to claude, or the agent `--with` names, asked it alone:
 `claude -p`, `codex exec` (read-only, nothing kept), `pi -p` (no tools,
-no session kept) or `agy -p`. `--model` and `--effort` are passed on, or
+no session kept), `agy -p` or `opencode run` (archived, out of its lists). `--model` and `--effort` are passed on, or
 else the ones [`[agents.<name>]`](configuration.md) starts it with. What
-the agent says as it works is shown only when it fails. It prints the answer, which names each
+the agent says as it works is shown only when it fails, and one that
+answers nothing has failed. It prints the answer, which names each
 conversation by its number, then those conversations, numbered, with the
 line that goes on with each. A conversation too long to hand over whole
 is the turns around where the words come up, the latest first. The agent

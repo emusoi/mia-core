@@ -324,14 +324,26 @@ func TestRecallAskAnswersFromTheConversationsThatMentionIt(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for name, args := range map[string][]string{"pi": {"--with", "pi", "--model", "anthropic/claude-sonnet-5"}, "agy": {"--with", "agy"}} {
+	opencode := "#!/bin/sh\n[ \"$*\" = 'run --archived -m openai/gpt-5.6-luna' ] || exit 9\ncat > " + heard + "\necho 'From opencode (1).'\n"
+	if err := os.WriteFile(filepath.Join(bin, "opencode"), []byte(opencode), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, args := range map[string][]string{"pi": {"--with", "pi", "--model", "anthropic/claude-sonnet-5"}, "agy": {"--with", "agy"},
+		"opencode": {"--with", "opencode", "--model", "openai/gpt-5.6-luna"}} {
 		said, code := printed(t, append([]string{"recall", "sign-in", "--ask", "what did we decide?"}, args...)...)
 		if got, _ := os.ReadFile(heard); code != exitOK || !strings.HasPrefix(string(said), "From "+name+" (1).\n\n1  ") || !strings.Contains(string(got), "We decided on a token in memory.") {
 			t.Errorf("%s: said %q, exit %d, was given %q", name, said, code, got)
 		}
 	}
-	if _, code := printed(t, "recall", "sign-in", "--ask", "why?", "--with", "opencode"); code != exitFailed {
+	if _, code := printed(t, "recall", "sign-in", "--ask", "why?", "--with", "cursor-agent"); code != exitFailed {
 		t.Errorf("an agent with no way to be asked alone: exit %d", code)
+	}
+	// one whose model fails and that says nothing, exiting 0 all the same, as opencode does
+	if err := os.WriteFile(filepath.Join(bin, "opencode"), []byte("#!/bin/sh\ncat >/dev/null\necho 'Error: model not found' >&2\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if said, code := printed(t, "recall", "sign-in", "--ask", "why?", "--with", "opencode"); code != exitFailed || len(said) != 0 {
+		t.Errorf("an agent that answers nothing: said %q, exit %d", said, code)
 	}
 	if _, code := printed(t, "recall", "sign-in", "--with", "pi"); code != exitUsage {
 		t.Errorf("--with and no question: exit %d", code)
