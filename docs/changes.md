@@ -22,8 +22,13 @@ on GitHub; a tag without its section is not released.
   [Worktrees](worktrees.md).
 - **`mia recall` by a file.** A path finds the conversations whose agent
   edited or wrote a file there — `mia recall internal/poll` — as the words
-  said do, in the one list too. See
+  said do, in the one list too, each file of a codex patch of several. See
   [Conversations](conversations.md#finding-one).
+- **A codex of today is read.** codex now runs its tools from a script,
+  one `exec` calling `tools.exec_command` and `tools.apply_patch`, where
+  mia read only the older calls of each and said "Used exec": its chat,
+  handoffs and recall now have the commands it ran and the files it
+  changed, and the tool it used of any other.
 - **One list in tmux.** `prefix k` (⌘K) opens one list in which what is
   typed says what Enter does: who waits and who works, a project's
   worktrees (`project/`), any worktree by name, an answer by its number,

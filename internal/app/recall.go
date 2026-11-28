@@ -41,8 +41,9 @@ type spoken struct {
 	Session, Cwd string
 }
 
-// recallFormat is what spoken keeps: 1 added the files the agent edited and wrote.
-const recallFormat = 1
+// recallFormat is what spoken keeps: 1 added the files the agent edited and wrote, 2 each of
+// several one change made.
+const recallFormat = 2
 
 type spoke struct {
 	N     int
@@ -181,17 +182,26 @@ func (a *App) Recall(text string, limit int) []Recalled {
 
 // changedLine is a tool turn that changed a file, its path from the folder the conversation
 // was in: "Edited internal/app/app.go +2 −1", which recall finds by the path; "" for any other.
-// ponytail: a codex patch of several files names none ("Edited 3 files"), so it is not found by
-// them; keep each patch's files on its Turn if that is missed.
+// A change to several files, as a codex patch is, names each after it: "Edited 3 files +9 −2:
+// a.go, b.go, c.go".
 func changedLine(t Turn, cwd string) string {
-	if t.Kind != turnTool || t.File == "" || !(strings.HasPrefix(t.Text, "Edited ") || strings.HasPrefix(t.Text, "Wrote ")) {
+	if t.Kind != turnTool || (t.File == "" && len(t.Files) == 0) || !(strings.HasPrefix(t.Text, "Edited ") || strings.HasPrefix(t.Text, "Wrote ")) {
 		return ""
 	}
-	file := t.File
-	if rel, err := filepath.Rel(cwd, file); err == nil && filepath.IsAbs(file) && !strings.HasPrefix(rel, "..") {
-		file = rel
+	fromCwd := func(file string) string {
+		if rel, err := filepath.Rel(cwd, file); err == nil && filepath.IsAbs(file) && !strings.HasPrefix(rel, "..") {
+			return rel
+		}
+		return file
 	}
-	return strings.Replace(t.Text, filepath.Base(t.File), file, 1)
+	if t.File == "" {
+		files := make([]string, len(t.Files))
+		for i, file := range t.Files {
+			files[i] = fromCwd(file)
+		}
+		return t.Text + ": " + strings.Join(files, ", ")
+	}
+	return strings.Replace(t.Text, filepath.Base(t.File), fromCwd(t.File), 1)
 }
 
 // mentions is the turn of it that holds needle: your own words over the agent's, the latest of

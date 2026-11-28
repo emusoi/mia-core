@@ -510,6 +510,7 @@ type Turn struct {
 	Text     string    `json:"text,omitempty"`
 	Name     string    `json:"name,omitempty"`
 	File     string    `json:"file,omitempty"`
+	Files    []string  `json:"files,omitempty"` // of a change to several, as a codex patch is: each one
 	Options  []string  `json:"options,omitempty"`
 	Answer   string    `json:"answer,omitempty"`
 	Question int       `json:"question,omitempty"`

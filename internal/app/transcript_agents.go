@@ -316,8 +316,52 @@ func codexTool(e codexEntry) Turn {
 		if p.Name == "apply_patch" {
 			return patchTurn(p.Input, e.Timestamp)
 		}
+		if p.Name == "exec" {
+			if turn, ok := codexScript(p.Input, e.Timestamp); ok {
+				return turn
+			}
+		}
 	}
 	return toolTurn(p.Name, toolInput{}, e.Timestamp)
+}
+
+// In a codex exec script, scriptCommand is a command it runs, its string as JavaScript writes
+// it: tools.exec_command({cmd:"…"}); scriptPatch a patch, handed to tools.apply_patch or put
+// in a const for it first; scriptTool any tool it calls.
+var (
+	scriptCommand = regexp.MustCompile(`tools\.exec_command\(\s*\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")`)
+	scriptPatch   = regexp.MustCompile(`"\*\*\* Begin Patch(?:[^"\\]|\\.)*"`)
+	scriptTool    = regexp.MustCompile(`tools\.(\w+)\(`)
+)
+
+// codexScript says a codex exec, a script of calls of its tools, in a line: the files its
+// patches change, or else the commands it runs, or else the first tool it uses; not ok for a
+// script that uses none.
+// ponytail: a string in single quotes or backticks is not read; the script is "Used exec" then.
+func codexScript(script string, at time.Time) (Turn, bool) {
+	var commands, patches []string
+	read := func(quoted string, into *[]string) {
+		var text string // a JavaScript string in double quotes is JSON's, but for \'
+		if json.Unmarshal([]byte(strings.ReplaceAll(quoted, `\'`, `'`)), &text) == nil {
+			*into = append(*into, text)
+		}
+	}
+	for _, m := range scriptCommand.FindAllStringSubmatch(script, -1) {
+		read(m[1], &commands)
+	}
+	for _, quoted := range scriptPatch.FindAllString(script, -1) {
+		read(quoted, &patches)
+	}
+	switch {
+	case len(patches) > 0:
+		return patchTurn(strings.Join(patches, "\n"), at), true
+	case len(commands) > 0:
+		return toolTurn("shell", toolInput{Command: strings.Join(commands, "; ")}, at), true
+	}
+	if m := scriptTool.FindStringSubmatch(script); m != nil {
+		return toolTurn(m[1], toolInput{}, at), true // tools.view_image(…), tools.write_stdin(…)
+	}
+	return Turn{}, false
 }
 
 // codexOutput is what a tool gave back: a string, JSON in a string with
@@ -388,7 +432,7 @@ func patchTurn(patch string, at time.Time) Turn {
 		switch {
 		case strings.HasPrefix(l, "*** "):
 			for _, verb := range []string{"*** Update File: ", "*** Add File: ", "*** Delete File: "} {
-				if file, ok := strings.CutPrefix(l, verb); ok {
+				if file, ok := strings.CutPrefix(l, verb); ok && !slices.Contains(files, strings.TrimSpace(file)) {
 					files = append(files, strings.TrimSpace(file))
 				}
 			}
@@ -406,6 +450,7 @@ func patchTurn(patch string, at time.Time) Turn {
 		turn.File = files[0]
 		turn.Text = fmt.Sprintf("Edited %s +%d −%d", filepath.Base(files[0]), added, removed)
 	default:
+		turn.Files = files
 		turn.Text = fmt.Sprintf("Edited %d files +%d −%d", len(files), added, removed)
 	}
 	return turn

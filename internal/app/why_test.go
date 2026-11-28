@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -191,5 +192,63 @@ func TestAWriteupOverItsBudgetIsTheTurnsAroundTheWords(t *testing.T) {
 	}
 	if whole, _ := a.Writeup(found[0], "cookie", 1<<20); !strings.Contains(whole, "filler 0 ") || !strings.Contains(whole, "filler 59 ") || strings.Contains(whole, "# Handoff") {
 		t.Errorf("one within its budget is whole, with no handoff head:\n%.300s", whole)
+	}
+}
+
+// A codex patch of several files finds its conversation by each of them, though its line
+// names none.
+func TestRecallFindsACodexPatchByEachFileItChanged(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.New(t)
+	agentHomes(t)
+	put(t, filepath.Join(os.Getenv("HOME"), ".codex", "sessions", "2026", "11", "02", "rollout-2026-11-02T10-00-00-x1.jsonl"),
+		`{"timestamp":"2026-11-02T10:00:00Z","type":"session_meta","payload":{"id":"x1","cwd":`+quoted(repo.Root)+`}}`,
+		`{"timestamp":"2026-11-02T10:01:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"rename the flag"}]}}`,
+		`{"timestamp":"2026-11-02T10:01:00Z","type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"k2","input":"*** Begin Patch\n*** Update File: `+repo.Root+`/cmd/flag.go\n@@\n-old\n+new\n*** Add File: docs/flag.md\n+the flag\n*** End Patch"}}`)
+	a, err := app.Open(repo.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"cmd/flag.go", "docs/flag.md"} {
+		if got := a.Recall(file, 10); len(got) != 1 || got[0].Session != "x1" || !strings.Contains(got[0].Line, "Edited 2 files +2 −1: cmd/flag.go, docs/flag.md") {
+			t.Errorf("%s: %+v", file, got)
+		}
+	}
+}
+
+// A codex of today runs its tools from a script, one exec of calls of them: it is the files its
+// patches change, or else the commands it runs, or else the tool it uses, and not "Used exec".
+func TestACodexExecScriptIsWhatItRanOrChanged(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.New(t)
+	agentHomes(t)
+	exec := func(call, script string) string {
+		input, _ := json.Marshal(script)
+		return `{"timestamp":"2026-11-02T10:01:00Z","type":"response_item","payload":{"type":"custom_tool_call","name":"exec","call_id":"` + call + `","input":` + string(input) + `}}`
+	}
+	put(t, filepath.Join(os.Getenv("HOME"), ".codex", "sessions", "2026", "11", "02", "rollout-2026-11-02T10-00-00-x1.jsonl"),
+		`{"timestamp":"2026-11-02T10:00:00Z","type":"session_meta","payload":{"id":"x1","cwd":`+quoted(repo.Root)+`}}`,
+		`{"timestamp":"2026-11-02T10:01:00Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"rename the flag"}]}}`,
+		exec("k1", `const results = await Promise.allSettled([
+  tools.exec_command({cmd:"rg -n \"flag\" cmd",max_output_tokens:3000}),
+  tools.exec_command({cmd:"sed -n '1,40p' cmd/flag.go"}),
+]);`),
+		exec("k2", `text(await tools.apply_patch("*** Begin Patch\n*** Update File: cmd/flag.go\n@@\n-old\n+new\n*** End Patch"));
+const patch = "*** Begin Patch\n*** Update File: cmd/flag.go\n@@\n-a\n+b\n*** Add File: docs/flag.md\n+the flag\n*** End Patch";
+text(await tools.apply_patch(patch));`),
+		exec("k3", "text(await tools.view_image({path:`/tmp/shot.png`}));"))
+	a, err := app.Open(repo.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	turns, err := a.ConversationTurns("x1", 0)
+	if err != nil || len(turns) != 4 {
+		t.Fatalf("turns %+v, %v", turns, err)
+	}
+	if turns[1].Text != `Ran rg -n "flag" cmd; sed -n '1,40p' cmd/flag.go` || turns[2].Text != "Edited 2 files +3 −2" || turns[3].Text != "Used view_image" {
+		t.Errorf("what each exec did: %q %q %q", turns[1].Text, turns[2].Text, turns[3].Text)
+	}
+	if got := a.Recall("docs/flag.md", 10); len(got) != 1 || !strings.Contains(got[0].Line, "Edited 2 files +3 −2: cmd/flag.go, docs/flag.md") {
+		t.Errorf("found by a file it changed: %+v", got)
 	}
 }
