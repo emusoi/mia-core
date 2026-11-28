@@ -160,6 +160,11 @@ and what was staged staged again. What git ignores is not kept.
 
 `fork` starts a new branch where a worktree is, not at the base, and
 copies its uncommitted and untracked work in; the first is left as it is.
+Said in an agent's window, or of one with `--window <index>`, it takes
+that window's conversation along too: the agent picks it up in the new
+worktree, on the same model and account, while the first window goes on
+as it was. That is a second try at the same thing, from the same place,
+with what was said so far.
 
 ## After a crash
 

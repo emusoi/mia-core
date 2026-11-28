@@ -563,7 +563,7 @@ func (m listModel) rows() []listRow {
 		rows = append(rows, listRow{mark: "+", words: "fork this worktree into " + branch, right: "and go there", do: func(l listed) error {
 			// (mia fork says the folder it made last: "name — branch, forked …, at <folder>".)
 			return l.script(l.folder, "fork "+m.tree+" into "+branch,
-				`p=$(`+run.ShellJoin([]string{l.self, "fork", branch})+` 2>/dev/null | tail -1 | sed 's/.* at //') && [ -d "$p" ] && `+run.ShellJoin([]string{l.self, "tmux", "go", l.client})+` "$p"`)
+				`p=$(`+run.ShellJoin([]string{l.self, "fork", branch, "--window", l.window})+` 2>/dev/null | tail -1 | sed 's/.* at //') && [ -d "$p" ] && `+run.ShellJoin([]string{l.self, "tmux", "go", l.client})+` "$p"`)
 		}})
 	case verb == "say" && rest != "": // whoever waits, the longest first, told the words as typed
 		for _, w := range m.stand.Waiting {

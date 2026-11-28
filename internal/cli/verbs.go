@@ -50,7 +50,7 @@ var verbs = []Verb{
 	{"gateway", "mia gateway <status|start|stop|install|uninstall|setup|trust|untrust>", "what makes <name>.mia reach an environment", false, ""},
 	{"move", "mia move [--dry-run] <worktree>[@<machine>] <machine|local>", "take a worktree to another machine or back: its branch, uncommitted work and windows; --dry-run only says what would cross", false, ""},
 	{"resurrect", "mia resurrect [--dry-run] [--list] [--ask] [<worktree>...]", "open sessions again — each that went down with tmux, or any one named, closed on purpose or not: its windows, their programs, a claude resuming the very conversation it had; --list shows every session mia remembers", false, ""},
-	{"fork", "mia fork [worktree] <branch>", "a new worktree on a new branch from where a worktree is, its uncommitted and untracked work copied: a second try beside the first", false, ""},
+	{"fork", "mia fork [worktree] <branch> [--window <index>]", "a new worktree on a new branch from where a worktree is, its uncommitted and untracked work copied, and the conversation of the agent in the window it is said in taken up there: a second try beside the first", false, ""},
 	{"archive", "mia archive [--stop-running] <worktree> · ls", "put a worktree away: everything in it, uncommitted and untracked work too, kept under refs/mia/archive; its branch stays", false, ""},
 	{"unarchive", "mia unarchive <name>", "bring an archived worktree back as it was, under its old name when free", false, ""},
 	{"mcp", "mia mcp", "an MCP server on stdio for an agent to search the conversations had with agents before, in every project, and read one (tools recall and conversation); it changes nothing. Told to an agent by the agent's own means: `claude mcp add mia -- mia mcp`", false, ""},

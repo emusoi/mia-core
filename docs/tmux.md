@@ -45,7 +45,7 @@ what Enter does, and the first row is what it does:
 | `@` | moves this worktree to a machine, or brings one back |
 | `new <branch>` | makes a worktree here and goes to it |
 | `new <branch> on <machine>` | makes it on that machine (`mia new --on`) |
-| `fork <branch>` | forks this worktree into a new one on that branch, uncommitted work too (`mia fork`), and goes to it |
+| `fork <branch>` | forks this worktree into a new one on that branch, uncommitted work and the window's conversation too (`mia fork`), and goes to it |
 | `rm <name>` | removes one, its session of shells with it; one an agent runs in is refused |
 | `clean` | removes the idle worktrees, each named (`mia gc --apply`), and the clean ones mia did not make (`mia gc --others --apply`); branches stay |
 | `clear` | one row for each worktree with a [signal](#signals): clears it |

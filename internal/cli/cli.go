@@ -237,17 +237,36 @@ func Run(args []string) int {
 		fmt.Printf("%s archived — its branch %s stays; `mia unarchive %s` brings it back\n", done.Name, done.Branch, done.Name)
 		return exitOK
 	case "fork":
+		const form = "mia fork [worktree] <branch> [--window <index>]"
+		window := takeValue(&rest, "--window")
 		if len(rest) < 1 || len(rest) > 2 {
-			return usageErr("mia fork [worktree] <branch>")
+			return usageErr(form)
 		}
 		from, branch := "", rest[len(rest)-1]
 		if len(rest) == 2 {
 			from = rest[0]
 		}
+		if window == "" && from == "" && os.Getenv("TMUX_PANE") != "" {
+			window, _ = tmuxSaid("#{window_index}", os.Getenv("TMUX_PANE")) // the window it is said in
+		}
+		// (Its conversation is found before the fork: the window is of the worktree forked.)
+		var head app.Head
+		if here, err := a.RecordOrHere(from); err == nil && window != "" {
+			head, _, _ = a.WindowConversation(here, window)
+		}
 		record, err := a.Fork(from, branch)
 		if err != nil {
 			return fail(err)
 		}
+		if head.ID != "" {
+			done, err := a.ResumeConversation(head.ID, head.Worktree, record.Name, head.Model, head.Effort, head.Account)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "mia: %s's conversation %s was not taken up there: %v\n", head.Agent, head.ID, err)
+			} else {
+				fmt.Printf("%s: %s's conversation %s goes on in window %s, the first left as it is\n", record.Name, head.Agent, head.ID, done.Window.Name)
+			}
+		}
+		// (Said last: the one list reads the folder off this line.)
 		fmt.Printf("%s — %s, forked with its uncommitted work, at %s\n", record.Name, branch, record.Path)
 		return exitOK
 	case "unarchive":

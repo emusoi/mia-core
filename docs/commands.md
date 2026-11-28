@@ -13,7 +13,7 @@ shows a command's usage, and every reading command takes `--json`.
 | `mia cd <worktree\|stack\|project\|project/worktree>` | cd there, from any folder, once `mia shell-init` is in your rc; in tmux the client goes to its session too, as typed in [the popup terminal](tmux.md#the-popup-terminal) |
 | `mia chat [--window <index>] [--conversation <id>]` · `mia chat --chat <name>` | a worktree's conversation with its agent, as a chat mia desk draws over the pane; `--chat main` is the main agent's. [Chats](chats.md#shown-as-a-chat) |
 | `mia files` | the worktree's files, as an app mia desk draws over the pane. [Automation](api.md#mia-files) |
-| `mia fork [worktree] <branch>` | a second try: a new worktree on a new branch from where that one is, its uncommitted and untracked work copied |
+| `mia fork [worktree] <branch> [--window <index>]` | a second try: a new worktree on a new branch from where that one is, its uncommitted and untracked work copied, and the conversation of the agent in the window it is said in |
 | `mia gc [--merged] [--apply\|--ask] [--days N]` | find, or remove, idle worktrees: clean, no session, not starred, untouched for N days (14); `--merged`, those whose branch is merged; `--ask` asks `y` first |
 | `mia gc --others [--apply\|--ask] [path…]` | find, or remove, the clean worktrees mia did not make; branches stay |
 | `mia git` | how the worktree stands in git, as an app mia desk draws over the pane. [Automation](api.md#mia-git) |

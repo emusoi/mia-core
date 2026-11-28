@@ -9,6 +9,11 @@ on GitHub; a tag without its section is not released.
 
 ### Added
 
+- **`mia fork` takes the conversation along.** Said in an agent's window,
+  or with `--window <index>`, and by `fork <branch>` in the one list, the
+  new worktree also gets that window's conversation, the agent taking it up
+  there on the same model and account, the first going on as it was. See
+  [Worktrees](worktrees.md).
 - **`mia recall` by a file.** A path finds the conversations whose agent
   edited or wrote a file there — `mia recall internal/poll` — as the words
   said do, in the one list too. See

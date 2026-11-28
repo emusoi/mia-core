@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -250,5 +251,22 @@ func TestConversationFollowSaysEachTurnAsItIsWritten(t *testing.T) {
 	out.Close()
 	if line, more := <-lines; more {
 		t.Errorf("a line came after the turns: %q", line)
+	}
+}
+
+// mia fork said of a window that has no conversation open forks all the same, and says the
+// fork's folder last, where the one list reads it.
+func TestForkOfAWindowWithNoConversationForksAndSaysTheFolderLast(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.New(t)
+	t.Chdir(repo.Root)
+	t.Setenv("TMUX_PANE", "")
+	said, code := printed(t, "fork", "second-try", "--window", "claude")
+	lines := strings.Split(strings.TrimSpace(string(said)), "\n")
+	if code != exitOK || len(lines) != 1 || !strings.Contains(lines[0], "second-try, forked with its uncommitted work, at ") {
+		t.Fatalf("said %q, exit %d", said, code)
+	}
+	if _, code := printed(t, "fork", "a", "b", "c"); code != exitUsage {
+		t.Errorf("three words: exit %d", code)
 	}
 }
