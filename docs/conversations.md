@@ -100,8 +100,7 @@ not carried over: what claude thought and what came back from its tools — code
 Which conversation is said exactly: by its id, as `mia recall` and `mia
 api conversations` give it, or by the window that has it open. A worktree
 can have three open at once, and none is taken for the one meant.
-`--from <window>` names the window by its name or number, in the session
-of the worktree you are in or of `--worktree`; `mia hand` takes the window
+`mia conversation continue` takes the id; `mia hand` takes the window
 you are in, or `--window <index>`. When that window has one conversation
 open it is that one; otherwise the command is refused and lists the ids
 open there. One copied to another worktree is in both under one id, so

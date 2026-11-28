@@ -427,9 +427,8 @@ first, and the `model`, `effort` and `account` it runs on. Resumed with
 
 `mia conversation continue <id> --with <agent> [--worktree <name>]
 [--dry-run] --json` hands a conversation to another agent, as
-[Conversations](conversations.md#with-another-agent) describes. `--from <window>` names the
-conversation by the window that has it open instead. `mia hand --json`
-answers the same. Feature `conversation-thread`.
+[Conversations](conversations.md#with-another-agent) describes. `mia hand --json`
+answers the same for the window in front's conversation. Feature `conversation-thread`.
 
 ```json
 {"from":{"agent":"claude","id":"23f98c02-c52b-4de9-8c69-b322eb153bff","worktree":"monduli","window":{"index":2,"name":"claude"}},

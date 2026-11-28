@@ -103,7 +103,7 @@ shows a command's usage, and every reading command takes `--json`.
 |---|---|
 | `mia api <query>` | mia's state as JSON, for apps and scripts; `mia api capabilities` lists the queries. [Automation](api.md) |
 | `mia conversation resume <id> [--worktree <name>] [--in <worktree>] [--model <m>] [--effort <e>] [--account <a>]` | a window with the agent taking a conversation up again. [Conversations](conversations.md#going-on-with-one) |
-| `mia conversation continue (<id> \| --from <window>) --with <agent> [--worktree <name>] [--model <m>] [--effort <e>] [--account <a>] [--dry-run]` | go on with a conversation as another agent, from a handoff it is told to read. [Conversations](conversations.md#with-another-agent) |
+| `mia conversation continue <id> --with <agent> [--worktree <name>] [--model <m>] [--effort <e>] [--account <a>] [--dry-run]` | go on with a conversation as another agent, from a handoff it is told to read. [Conversations](conversations.md#with-another-agent) |
 | `mia doctor` | check tools, configuration, gateway, machines, plugins and environments, and say the fix |
 | `mia mcp` | an MCP server on stdio that lets an agent search and read past conversations; it changes nothing. [Conversations](conversations.md#for-agents-mia-mcp) |
 | `mia plugin [ls] \| enable <name> \| disable <name>` | programs named `mia-<name>` on your PATH that add verbs. [Plugins](plugins.md) |
