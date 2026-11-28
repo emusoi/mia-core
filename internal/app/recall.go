@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/gob"
 	"fmt"
 	"maps"
@@ -353,4 +354,32 @@ func (a *App) Writeup(r Recalled, needle string, budget int) (string, error) {
 	}
 	slices.Reverse(kept)
 	return fmt.Sprintf("[%d turns; only those around where it comes up are here, each said by its number]\n\n", len(turns)) + strings.Join(kept, "\n\n[…]\n\n"), nil
+}
+
+// askedAlone is how each agent is asked one thing and answers on stdout, keeping nothing: its
+// command, and whether the prompt is its stdin, or else its last word.
+var askedAlone = map[string]struct {
+	argv  []string
+	stdin bool
+}{
+	"claude": {[]string{"claude", "-p"}, true},
+	"codex":  {[]string{"codex", "exec", "--ephemeral", "--skip-git-repo-check", "-s", "read-only"}, true},
+	"pi":     {[]string{"pi", "-p", "--no-session", "--no-tools"}, true},
+	"agy":    {[]string{"agy", "-p"}, false},
+}
+
+// Asking is the command that asks agent one thing, with a model and an effort — those given,
+// or the ones the configuration starts it with — and whether the prompt is its stdin; when
+// not, it is the command's last word. Of an agent that has no such way, it says which do.
+func (a *App) Asking(name, model, effort string) (argv []string, stdin bool, err error) {
+	way, ok := askedAlone[name]
+	agent := slices.IndexFunc(a.agents(), func(one Agent) bool { return one.Name == name })
+	if !ok || agent < 0 {
+		return nil, false, fmt.Errorf("%s answers no question put to it alone — %s do", name, strings.Join(slices.Sorted(maps.Keys(askedAlone)), ", "))
+	}
+	argv = slices.Clone(way.argv)
+	if with := a.agents()[agent].with; with != nil {
+		argv = append(argv, with(cmp.Or(model, a.Config.Agents[name].Model), cmp.Or(effort, a.Config.Agents[name].Effort))...)
+	}
+	return argv, way.stdin, nil
 }

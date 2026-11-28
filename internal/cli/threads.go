@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -105,14 +106,16 @@ func cmdRecall(args []string, asJSON bool) int {
 	everywhere := take(&args, "--all") || take(&args, "-a")
 	only := take(&args, "--here") // of --all: this machine alone, as one machine asks another
 	question := takeValue(&args, "--ask")
-	if len(args) == 0 {
-		return usageErr("mia recall [--all [--here]] <text…> [--ask <question>]")
+	with, model, effort := takeValue(&args, "--with"), takeValue(&args, "--model"), takeValue(&args, "--effort")
+	const form = "mia recall [--all [--here]] <text…> [--ask <question> [--with <agent>] [--model <m>] [--effort <e>]]"
+	if len(args) == 0 || (question == "" && with+model+effort != "") {
+		return usageErr(form)
 	}
 	if question != "" {
 		if everywhere {
 			return usageErr("mia recall <text…> --ask <question>   (this repository's conversations)")
 		}
-		return askRecalled(strings.Join(args, " "), question, asJSON)
+		return askRecalled(strings.Join(args, " "), question, cmp.Or(with, "claude"), model, effort, asJSON)
 	}
 	here := ""
 	if dir, err := os.Getwd(); err == nil && !everywhere {
@@ -164,9 +167,8 @@ func otherMachines() []runtime.Machine {
 // askRecalled answers a question from the conversations of this repository that mention text:
 // the newest few, each written out as a handoff is, read by claude with nothing else, the
 // answer printed and then the conversations it was read from, numbered as it names them.
-// claude runs in a folder of its own, so its conversation is none of this repository's.
-// ponytail: claude only; codex exec and pi -p if one is wanted.
-func askRecalled(text, question string, asJSON bool) int {
+// The agent runs in a folder of its own, so its conversation is none of this repository's.
+func askRecalled(text, question, with, model, effort string, asJSON bool) int {
 	dir, err := os.Getwd()
 	if err != nil {
 		return fail(err)
@@ -174,6 +176,14 @@ func askRecalled(text, question string, asJSON bool) int {
 	a, err := app.Open(dir)
 	if err != nil {
 		return usageErr("mia recall <text…> --ask <question>   (in a repository)")
+	}
+	argv, stdin, err := a.Asking(with, model, effort)
+	if err != nil {
+		return fail(err)
+	}
+	budget := recallBudget
+	if !stdin {
+		budget = recallBudget * 2 / 3 // the prompt is a word of the command, which Linux holds to 128 KB
 	}
 	found := a.Recall(text, recallAsked)
 	if len(found) == 0 {
@@ -185,17 +195,25 @@ func askRecalled(text, question string, asJSON bool) int {
 		"Say which conversation, by its number, each part of the answer comes from. Where they do not say, say so; do not guess. Answer in a few short paragraphs.\n\nQuestion: %s\n",
 		len(found), filepath.Base(a.Root), question)
 	for i, r := range found {
-		said, err := a.Writeup(r, text, recallBudget)
+		said, err := a.Writeup(r, text, budget)
 		if err != nil {
 			return fail(err)
 		}
 		fmt.Fprintf(&prompt, "\n\n## Conversation %d: %s, in %s, last %s\n\n%s\n", i+1, r.Agent, filepath.Base(r.Cwd), r.At.Local().Format("2006-01-02 15:04"), said)
 	}
-	claude := exec.Command("claude", "-p")
-	claude.Dir, claude.Stdin, claude.Stderr = os.TempDir(), strings.NewReader(prompt.String()), os.Stderr
-	answer, err := claude.Output()
+	if !stdin {
+		argv = append(argv, prompt.String())
+	}
+	asked := exec.Command(argv[0], argv[1:]...)
+	var said strings.Builder // what it says as it works (codex says its answer there too), shown only when it fails
+	asked.Dir, asked.Stderr = os.TempDir(), &said
+	if stdin {
+		asked.Stdin = strings.NewReader(prompt.String())
+	}
+	answer, err := asked.Output()
 	if err != nil {
-		return fail(fmt.Errorf("claude -p: %w", err))
+		os.Stderr.WriteString(said.String())
+		return fail(fmt.Errorf("%s: %w", with, err))
 	}
 	if asJSON {
 		return emit(struct {

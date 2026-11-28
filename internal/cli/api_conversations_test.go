@@ -314,6 +314,28 @@ func TestRecallAskAnswersFromTheConversationsThatMentionIt(t *testing.T) {
 	if said, code := printed(t, "recall", "nothing-like-it", "--ask", "why?"); code != exitOK || string(said) != "no conversation mentions it\n" {
 		t.Errorf("none found: %q, exit %d", said, code)
 	}
+	// pi is handed it on its stdin, with no session kept and no tools; agy as its last word
+	agents := map[string]string{
+		"pi":  "#!/bin/sh\n[ \"$*\" = '-p --no-session --no-tools --model anthropic/claude-sonnet-5' ] || { echo \"$*\" >&2; exit 9; }\ncat > " + heard + "\necho 'From pi (1).'\n",
+		"agy": "#!/bin/sh\n[ \"$1\" = -p ] || exit 9\nfor last; do :; done\nprintf '%s' \"$last\" > " + heard + "\necho 'From agy (1).' ; echo 'working…' >&2\n",
+	}
+	for name, script := range agents {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, args := range map[string][]string{"pi": {"--with", "pi", "--model", "anthropic/claude-sonnet-5"}, "agy": {"--with", "agy"}} {
+		said, code := printed(t, append([]string{"recall", "sign-in", "--ask", "what did we decide?"}, args...)...)
+		if got, _ := os.ReadFile(heard); code != exitOK || !strings.HasPrefix(string(said), "From "+name+" (1).\n\n1  ") || !strings.Contains(string(got), "We decided on a token in memory.") {
+			t.Errorf("%s: said %q, exit %d, was given %q", name, said, code, got)
+		}
+	}
+	if _, code := printed(t, "recall", "sign-in", "--ask", "why?", "--with", "opencode"); code != exitFailed {
+		t.Errorf("an agent with no way to be asked alone: exit %d", code)
+	}
+	if _, code := printed(t, "recall", "sign-in", "--with", "pi"); code != exitUsage {
+		t.Errorf("--with and no question: exit %d", code)
+	}
 	if _, code := printed(t, "recall", "--all", "sign-in", "--ask", "why?"); code != exitUsage {
 		t.Errorf("--all with --ask: exit %d", code)
 	}
