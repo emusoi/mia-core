@@ -4,6 +4,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCaptureTrimsAndKeepsTheToolsOwnWords(t *testing.T) {
@@ -96,5 +97,14 @@ func TestDevNullIsNoTerminal(t *testing.T) {
 	defer null.Close()
 	if isTerminal(null) {
 		t.Fatal("/dev/null was taken for a terminal")
+	}
+}
+
+// A command given a time that exits while what it started still writes its output, as the ssh
+// master ControlMaster=auto forks writes the first command's, is read to the end of it.
+func TestCaptureWithinReadsWhatItStartedStillWrites(t *testing.T) {
+	out, err := Tool{Binary: "sh", Within: 5 * time.Second}.Capture("-c", "(sleep 0.3; echo late) & echo said")
+	if err != nil || out != "said\nlate" {
+		t.Fatalf("said %q, %v", out, err)
 	}
 }

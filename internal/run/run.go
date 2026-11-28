@@ -152,8 +152,9 @@ func (t Tool) Capture(args ...string) (string, error) {
 	var stderr strings.Builder
 	command.Stdout, command.Stderr = &stdout, &stderr
 	if t.Within > 0 {
-		// killed, what it started and left holding its output is not waited for
-		command.WaitDelay = 100 * time.Millisecond
+		// killed, what it started and left holding its output is not waited for long; exited, the
+		// ssh master its first command forks is still writing that command's output a moment more
+		command.WaitDelay = time.Second
 	}
 	started := time.Now()
 	err := command.Start()
