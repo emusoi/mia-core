@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -30,14 +31,19 @@ type thread struct {
 	Resume  string `json:"resume"`            // the command that goes on with it, in its folder
 	Machine string `json:"machine,omitempty"` // the machine it is on, when not this one
 	Gone    bool   `json:"gone,omitempty"`    // its folder is there no more (a worktree removed, or moved to a machine): read, not resumed
+	Writeup string `json:"writeup,omitempty"` // what was said and done in it, for a question asked of it
 }
 
 // elsewhere asks a machine's mia for the conversations there that mention text, given
 // three seconds: a machine that is off, or whose mia is too old to look in every project,
-// has none to offer and holds nothing up.
-var elsewhere = func(machine runtime.Machine, text string, limit int) []thread {
+// has none to offer and holds nothing up. With a budget each comes written out, given longer.
+var elsewhere = func(machine runtime.Machine, text string, limit, budget int) []thread {
 	// (The mia Ship installs, named in full: a shell that is not a login one has no path to it.)
-	out, err := runtime.RunWithin(3*time.Second, machine.SSH, "sh", "-c", `"$HOME/.local/bin/mia" recall --all --here --json "$1"`, "sh", text)
+	wait := 3 * time.Second
+	if budget > 0 {
+		wait = 20 * time.Second
+	}
+	out, err := runtime.RunWithin(wait, machine.SSH, "sh", "-c", `"$HOME/.local/bin/mia" recall --all --here --json --writeups "$2" "$1"`, "sh", text, strconv.Itoa(budget))
 	var found []thread
 	if err != nil || json.Unmarshal([]byte(out), &found) != nil {
 		return nil
@@ -50,8 +56,9 @@ var elsewhere = func(machine runtime.Machine, text string, limit int) []thread {
 
 // recalled is the conversations that mention text: of the repository at here, or with no here
 // of every project mia knows, read at once, and with machines of every project on each machine
-// mia knows too; newest first, no more than limit.
-func recalled(here, text string, limit int, machines ...runtime.Machine) ([]thread, error) {
+// mia knows too; newest first, no more than limit. With a budget, each is written out in no
+// more than that many characters, and one that cannot be is left out.
+func recalled(here, text string, limit, budget int, machines ...runtime.Machine) ([]thread, error) {
 	repos := []app.Repository{{Name: filepath.Base(here), Path: here}}
 	if here == "" {
 		var err error
@@ -65,7 +72,7 @@ func recalled(here, text string, limit int, machines ...runtime.Machine) ([]thre
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			found[len(repos)+i] = elsewhere(machine, text, limit)
+			found[len(repos)+i] = elsewhere(machine, text, limit, budget)
 		}()
 	}
 	for i, repo := range repos {
@@ -95,6 +102,27 @@ func recalled(here, text string, limit int, machines ...runtime.Machine) ([]thre
 	if limit > 0 && len(all) > limit {
 		all = all[:limit]
 	}
+	if budget > 0 {
+		opened := map[string]*app.App{}
+		written := all[:0]
+		for _, t := range all {
+			if t.Machine == "" { // a machine's come written out
+				a := opened[t.Root]
+				if a == nil {
+					var err error
+					if a, err = app.Open(t.Root); err != nil {
+						continue
+					}
+					opened[t.Root] = a
+				}
+				t.Writeup, _ = a.Writeup(t.Recalled, text, budget)
+			}
+			if t.Writeup != "" {
+				written = append(written, t)
+			}
+		}
+		all = written
+	}
 	if all == nil {
 		all = []thread{} // printed as JSON
 	}
@@ -105,7 +133,8 @@ func recalled(here, text string, limit int, machines ...runtime.Machine) ([]thre
 // repository, in every project.
 func cmdRecall(args []string, asJSON bool) int {
 	everywhere := take(&args, "--all") || take(&args, "-a")
-	only := take(&args, "--here") // of --all: this machine alone, as one machine asks another
+	only := take(&args, "--here")                             // of --all: this machine alone, as one machine asks another
+	budget, _ := strconv.Atoi(takeValue(&args, "--writeups")) // and each written out, for a question asked there
 	question := takeValue(&args, "--ask")
 	with, model, effort := takeValue(&args, "--with"), takeValue(&args, "--model"), takeValue(&args, "--effort")
 	const form = "mia recall [--all [--here]] <text…> [--ask <question> [--with <agent>] [--model <m>] [--effort <e>]]"
@@ -125,7 +154,7 @@ func cmdRecall(args []string, asJSON bool) int {
 	if here == "" && !only {
 		machines = otherMachines()
 	}
-	found, err := recalled(here, strings.Join(args, " "), 10, machines...)
+	found, err := recalled(here, strings.Join(args, " "), 10, budget, machines...)
 	if err != nil {
 		return fail(err)
 	}
@@ -167,7 +196,7 @@ func otherMachines() []runtime.Machine {
 // handoff is, read by the agent with nothing else, the answer printed and then the
 // conversations it was read from, numbered as it names them. The agent runs in a folder of its
 // own, so its conversation is none of a repository's.
-// ponytail: this computer's alone; a machine's are read there, and would be asked of it there.
+// A machine's are written out there and asked of here, as one of this computer's.
 func askRecalled(here, text, question, with, model, effort string, asJSON bool) int {
 	asker := app.Outside()
 	if here != "" {
@@ -187,24 +216,13 @@ func askRecalled(here, text, question, with, model, effort string, asJSON bool) 
 	if !stdin {
 		budget = recallBudget * 2 / 3 // the prompt is a word of the command, which Linux holds to 128 KB
 	}
-	threads, err := recalled(here, text, recallAsked)
+	var machines []runtime.Machine
+	if here == "" {
+		machines = otherMachines()
+	}
+	found, err := recalled(here, text, recallAsked, budget, machines...)
 	if err != nil {
 		return fail(err)
-	}
-	var found []thread
-	var writeups []string
-	opened := map[string]*app.App{}
-	for _, t := range threads {
-		a := opened[t.Root]
-		if a == nil {
-			if a, err = app.Open(t.Root); err != nil {
-				continue
-			}
-			opened[t.Root] = a
-		}
-		if said, err := a.Writeup(t.Recalled, text, budget); err == nil && said != "" {
-			found, writeups = append(found, t), append(writeups, said)
-		}
 	}
 	if len(found) == 0 {
 		fmt.Println("no conversation mentions it")
@@ -215,7 +233,7 @@ func askRecalled(here, text, question, with, model, effort string, asJSON bool) 
 		"Say which conversation, by its number, each part of the answer comes from. Where they do not say, say so; do not guess. Answer in a few short paragraphs.\n\nQuestion: %s\n",
 		len(found), question)
 	for i, t := range found {
-		fmt.Fprintf(&prompt, "\n\n## Conversation %d: %s, in %s (%s), last %s\n\n%s\n", i+1, t.Agent, t.Project, filepath.Base(t.Cwd), t.At.Local().Format("2006-01-02 15:04"), writeups[i])
+		fmt.Fprintf(&prompt, "\n\n## Conversation %d: %s, in %s (%s), last %s\n\n%s\n", i+1, t.Agent, t.Project, filepath.Base(t.Cwd), t.At.Local().Format("2006-01-02 15:04"), t.Writeup)
 	}
 	if !stdin {
 		argv = append(argv, prompt.String())
@@ -242,7 +260,11 @@ func askRecalled(here, text, question, with, model, effort string, asJSON bool) 
 	}
 	fmt.Printf("%s\n\n", strings.TrimSpace(string(answer)))
 	for i, t := range found {
-		fmt.Printf("%d  %s  %s  cd %s && %s\n", i+1, t.At.Local().Format("2006-01-02 15:04"), filepath.Base(t.Cwd), t.Cwd, t.Resume)
+		where := filepath.Base(t.Cwd)
+		if t.Machine != "" {
+			where += " on " + t.Machine
+		}
+		fmt.Printf("%d  %s  %s  cd %s && %s\n", i+1, t.At.Local().Format("2006-01-02 15:04"), where, t.Cwd, t.Resume)
 	}
 	return exitOK
 }

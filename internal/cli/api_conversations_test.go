@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"github.com/emusoi/mia-core/internal/app"
+	"github.com/emusoi/mia-core/internal/config"
 	"github.com/emusoi/mia-core/internal/gittest"
+	"github.com/emusoi/mia-core/internal/runtime"
 )
 
 // answered is what a mia api query printed, and how it exited.
@@ -311,6 +313,12 @@ func TestRecallAskAnswersFromTheConversationsThatMentionIt(t *testing.T) {
 	if strings.Contains(string(got), "# Handoff") || strings.Contains(string(got), "\n"+repo.Root+"\n") {
 		t.Errorf("claude was handed a handoff's head, or ran in the repository:\n%s", got)
 	}
+	// what a machine hands back when it is asked from another
+	var there []thread
+	if said, code := printed(t, "recall", "sign-in", "--json", "--writeups", "30000"); code != exitOK || json.Unmarshal(said, &there) != nil || len(there) != 1 ||
+		!strings.Contains(there[0].Writeup, "We decided on a token in memory.") {
+		t.Errorf("written out for another machine: %s, exit %d", said, code)
+	}
 	if said, code := printed(t, "recall", "nothing-like-it", "--ask", "why?"); code != exitOK || string(said) != "no conversation mentions it\n" {
 		t.Errorf("none found: %q, exit %d", said, code)
 	}
@@ -348,8 +356,24 @@ func TestRecallAskAnswersFromTheConversationsThatMentionIt(t *testing.T) {
 	if _, code := printed(t, "recall", "sign-in", "--with", "pi"); code != exitUsage {
 		t.Errorf("--with and no question: exit %d", code)
 	}
-	if said, code := printed(t, "recall", "--all", "sign-in", "--ask", "why?", "--with", "pi", "--model", "anthropic/claude-sonnet-5"); code != exitOK || string(said) != "no conversation mentions it\n" {
-		// (every project's; one in a temporary folder, as this one is, is none)
-		t.Errorf("--all with --ask: said %q, exit %d", said, code)
+	// every project's, and each machine's written out there (one in a temporary folder, as this
+	// one is, is no project)
+	if err := (runtime.Store{Path: config.RuntimesPath()}).Add(runtime.Machine{Name: "fedora", SSH: "fedora"}); err != nil {
+		t.Fatal(err)
+	}
+	was := elsewhere
+	defer func() { elsewhere = was }()
+	elsewhere = func(machine runtime.Machine, text string, limit, budget int) []thread {
+		if budget != recallBudget {
+			return nil
+		}
+		there := thread{Machine: machine.Name, Project: "demo", Writeup: "We chose a cookie after all."}
+		there.Agent, there.Cwd, there.Resume = "claude", "/home/user/demo", "claude --resume f1"
+		return []thread{there}
+	}
+	said, code = printed(t, "recall", "--all", "sign-in", "--ask", "why?", "--with", "pi", "--model", "anthropic/claude-sonnet-5")
+	if got, _ := os.ReadFile(heard); code != exitOK || !strings.Contains(string(said), "1  ") || !strings.Contains(string(said), "demo on fedora  cd /home/user/demo && claude --resume f1") ||
+		!strings.Contains(string(got), "## Conversation 1: claude, in demo (demo)") || !strings.Contains(string(got), "We chose a cookie after all.") {
+		t.Errorf("--all with --ask: said %q, exit %d, was given %q", said, code, got)
 	}
 }

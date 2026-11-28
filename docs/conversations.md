@@ -48,8 +48,8 @@ mia recall sign-in --ask "what did we decide?" --with codex --model gpt-6-luna
 
 `--ask` answers a question from the conversations that mention the
 words — this repository's, or with `--all`, or outside any repository,
-every project's on this computer: the newest five, each written out as a handoff is —
-what was said and each thing done — handed with the question and
+every project's, on this computer and every [machine](machines.md): the newest five, each written out as a handoff is —
+what was said and each thing done, a machine's written out there — handed with the question and
 nothing else to claude, or the agent `--with` names, asked it alone:
 `claude -p`, `codex exec` (read-only, nothing kept), `pi -p` (no tools,
 no session kept), `agy -p` or `opencode run` (archived, out of its lists). `--model` and `--effort` are passed on, or

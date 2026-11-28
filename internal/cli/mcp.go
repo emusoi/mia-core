@@ -50,7 +50,7 @@ func mcpCall(name string, args map[string]any) (string, error) {
 		if limit <= 0 {
 			limit = 10
 		}
-		found, err := recalled("", text, limit, otherMachines()...)
+		found, err := recalled("", text, limit, 0, otherMachines()...)
 		if err != nil {
 			return "", err
 		}

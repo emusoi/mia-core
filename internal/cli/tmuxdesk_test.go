@@ -190,7 +190,7 @@ func TestRecallAsksTheMachinesToo(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	was := elsewhere
 	defer func() { elsewhere = was }()
-	elsewhere = func(machine runtime.Machine, text string, limit int) []thread {
+	elsewhere = func(machine runtime.Machine, text string, limit, budget int) []thread {
 		if machine.Name == "off" {
 			return nil
 		}
@@ -202,7 +202,7 @@ func TestRecallAsksTheMachinesToo(t *testing.T) {
 		removed.Gone, removed.Session, removed.Line = true, "s2", "removed"
 		return []thread{left, there, removed}
 	}
-	found, err := recalled("", "flag", 5, runtime.Machine{Name: "fedora", SSH: "fedora"}, runtime.Machine{Name: "off", SSH: "off"})
+	found, err := recalled("", "flag", 5, 0, runtime.Machine{Name: "fedora", SSH: "fedora"}, runtime.Machine{Name: "off", SSH: "off"})
 	if err != nil || len(found) != 2 || found[0].Line != "said flag there" || found[0].Machine != "fedora" || found[1].Line != "removed" {
 		t.Fatalf("what the machines had: %+v %v", found, err)
 	}

@@ -12,7 +12,8 @@ on GitHub; a tag without its section is not released.
 - **`mia recall --ask`.** `mia recall sign-in --ask "what did we
   decide?"` has claude — or codex, pi, agy or opencode, `--with` one — answer from the conversations that mention the
   words, each written out as a handoff is, the turns around the words of
-  one too long, and says which conversation each part comes from. See
+  one too long, and says which conversation each part comes from; with
+  `--all`, every project's on this computer and every machine. See
   [Conversations](conversations.md#finding-one).
 - **`mia fork` takes the conversation along.** Said in an agent's window,
   or with `--window <index>`, and by `fork <branch>` in the one list, the

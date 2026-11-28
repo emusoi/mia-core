@@ -317,9 +317,9 @@ func (m listModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		root := m.root
 		return m, func() tea.Msg {
-			found, _ := recalled("", text, 6, otherMachines()...)
+			found, _ := recalled("", text, 6, 0, otherMachines()...)
 			if root != "" && !slices.ContainsFunc(found, func(t thread) bool { return t.Root == root }) {
-				here, _ := recalled(root, text, 6) // the repository here, when it is no project mia knows yet
+				here, _ := recalled(root, text, 6, 0) // the repository here, when it is no project mia knows yet
 				found = append(here, found...)
 			}
 			return threadsMsg{text, found}
