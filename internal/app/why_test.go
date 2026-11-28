@@ -141,3 +141,55 @@ func TestRecallFindsTheConversationThatEditedAFile(t *testing.T) {
 		t.Errorf("a file only read is not one it changed: %+v", got)
 	}
 }
+
+// A conversation too long to hand over whole is written out as the turns around where the
+// words come up, the latest that fit, and not as its first and last turns.
+func TestAWriteupOverItsBudgetIsTheTurnsAroundTheWords(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.New(t)
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	project := filepath.Join(claude, "projects", regexp.MustCompile(`[^a-zA-Z0-9]`).ReplaceAllString(repo.Root, "-"))
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var lines strings.Builder
+	for i := range 60 {
+		text := fmt.Sprintf("filler %d %s", i, strings.Repeat("x", 200))
+		switch i {
+		case 10:
+			text = "early: we keep the cookie"
+		case 30:
+			text = "later: we dropped the cookie for a token"
+		}
+		kind, content := "user", fmt.Sprintf("%q", text)
+		if i%2 == 1 {
+			kind, content = "assistant", fmt.Sprintf(`[{"type":"text","text":%q}]`, text)
+		}
+		fmt.Fprintf(&lines, `{"type":%q,"sessionId":"long","cwd":%q,"timestamp":"2026-11-02T10:00:00Z","message":{"content":%s}}`+"\n", kind, repo.Root, content)
+	}
+	if err := os.WriteFile(filepath.Join(project, "long.jsonl"), []byte(lines.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.Open(repo.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := a.Recall("cookie", 1)
+	if len(found) != 1 {
+		t.Fatalf("found %+v", found)
+	}
+	got, err := a.Writeup(found[0], "cookie", 1600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "we dropped the cookie for a token") || !strings.Contains(got, "filler 29 ") || strings.Contains(got, "filler 59 ") || strings.Contains(got, "filler 0 ") {
+		t.Errorf("the turns around the latest mention, and not the first and last:\n%s", got)
+	}
+	if strings.Contains(got, "we keep the cookie") || !strings.Contains(got, "1 earlier turns that mention it are left out") {
+		t.Errorf("the earlier mention, over the budget, is said to be left out:\n%s", got)
+	}
+	if whole, _ := a.Writeup(found[0], "cookie", 1<<20); !strings.Contains(whole, "filler 0 ") || !strings.Contains(whole, "filler 59 ") || strings.Contains(whole, "# Handoff") {
+		t.Errorf("one within its budget is whole, with no handoff head:\n%.300s", whole)
+	}
+}

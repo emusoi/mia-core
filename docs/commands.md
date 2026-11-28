@@ -107,7 +107,7 @@ shows a command's usage, and every reading command takes `--json`.
 | `mia doctor` | check tools, configuration, gateway, machines, plugins and environments, and say the fix |
 | `mia mcp` | an MCP server on stdio that lets an agent search and read past conversations; it changes nothing. [Conversations](conversations.md#for-agents-mia-mcp) |
 | `mia plugin [ls] \| enable <name> \| disable <name>` | programs named `mia-<name>` on your PATH that add verbs. [Plugins](plugins.md) |
-| `mia recall [--all] <text…>` | the agent conversations that mention it, newest first, and how to resume each; `--all` every project and machine. [Conversations](conversations.md#finding-one) |
+| `mia recall [--all] <text…> [--ask <question>]` | the agent conversations that mention it, newest first, and how to resume each; `--all` every project and machine. [Conversations](conversations.md#finding-one) |
 | `mia serve` | this machine's [server](serve.md): `mia api` over a socket, and events when an answer changes |
 | `mia serve install\|uninstall\|start\|stop\|status` | the server as a [launchd or systemd service](serve.md#as-a-service) |
 | `mia signal <worktree\|.> <kind> [text] [--style s] [--rank n] [--from source] [--for d \| --until seen] [--yes keys]` | say something about a worktree, shown as you ask. [Signals](tmux.md#signals) |

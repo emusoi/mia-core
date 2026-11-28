@@ -42,6 +42,20 @@ conversation was written to since, so a search takes a fraction of a
 second. Deleting it loses nothing: it is read again from the transcripts.
 
 ```bash
+mia recall sign-in --ask "what did we decide about the cookie?"
+```
+
+`--ask` answers a question from this repository's conversations that
+mention the words: the newest five, each written out as a handoff is —
+what was said and each thing done — handed to `claude -p` with the
+question and nothing else. It prints the answer, which names each
+conversation by its number, then those conversations, numbered, with the
+line that goes on with each. A conversation too long to hand over whole
+is the turns around where the words come up, the latest first. claude
+runs in a folder of its own, so the question is not itself one of the
+repository's conversations, and it reads nothing but what it is given.
+
+```bash
 mia why internal/app/app.go:212   # the conversation behind this line's last commit
 mia why 882b0e5                   # or behind a commit
 ```

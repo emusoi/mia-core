@@ -9,6 +9,11 @@ on GitHub; a tag without its section is not released.
 
 ### Added
 
+- **`mia recall --ask`.** `mia recall sign-in --ask "what did we
+  decide?"` has claude answer from the conversations that mention the
+  words, each written out as a handoff is, the turns around the words of
+  one too long, and says which conversation each part comes from. See
+  [Conversations](conversations.md#finding-one).
 - **`mia fork` takes the conversation along.** Said in an agent's window,
   or with `--window <index>`, and by `fork <branch>` in the one list, the
   new worktree also gets that window's conversation, the agent taking it up

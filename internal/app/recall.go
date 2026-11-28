@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/gob"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -290,4 +291,66 @@ func transcriptDirs(root string) []string {
 		dirs = append(dirs, found...)
 	}
 	return dirs
+}
+
+// Writeup is a found conversation as a handoff writes it, without the handoff's head: who
+// said what, in order, and each thing done in a line. One over budget characters is the turns
+// around those that mention needle, the latest that fit, each run of them said where it is.
+func (a *App) Writeup(r Recalled, needle string, budget int) (string, error) {
+	folders, _ := a.where()
+	turns, _, err := a.turnsIn(folders, r.Session, r.Cwd, r.Agent, 0)
+	if err != nil {
+		return "", err
+	}
+	turns = slices.DeleteFunc(turns, thought)
+	head := Head{ID: r.Session, Agent: r.Agent, Cwd: r.Cwd, Worktree: r.Worktree}
+	written := func(run []Turn) string {
+		text, _ := handoff(head, run, time.Now(), 0, "")
+		if i := strings.Index(text, "\n### "); i >= 0 {
+			text = text[i:]
+		} else if i := strings.Index(text, "\n- "); i >= 0 { // a run of things done alone
+			text = text[i:]
+		}
+		return strings.TrimSpace(text)
+	}
+	if whole := written(turns); len(whole) <= budget {
+		return whole, nil
+	}
+	// ponytail: the turns either side of each that mentions it; a wider look if two are too few
+	const either = 2
+	needle = strings.ToLower(needle)
+	keep := make([]bool, len(turns))
+	for i, t := range turns {
+		if strings.Contains(strings.ToLower(t.Text+" "+t.File), needle) {
+			for j := max(i-either, 0); j <= min(i+either, len(turns)-1); j++ {
+				keep[j] = true
+			}
+		}
+	}
+	var runs [][]Turn
+	for i := 0; i < len(turns); i++ {
+		if !keep[i] {
+			continue
+		}
+		j := i
+		for j < len(turns) && keep[j] {
+			j++
+		}
+		runs, i = append(runs, turns[i:j]), j
+	}
+	if len(runs) == 0 { // it came up in a subagent's, which is not in this one's turns
+		text, _ := handoff(head, turns, time.Now(), budget, "")
+		return strings.TrimSpace(text), nil
+	}
+	var kept []string
+	for size, k := 0, len(runs)-1; k >= 0; k-- { // the latest first: what was decided last stands
+		text := written(runs[k])
+		if size += len(text); size > budget && len(kept) > 0 {
+			kept = append(kept, fmt.Sprintf("[… %d earlier turns that mention it are left out here]", k+1))
+			break
+		}
+		kept = append(kept, text)
+	}
+	slices.Reverse(kept)
+	return fmt.Sprintf("[%d turns; only those around where it comes up are here, each said by its number]\n\n", len(turns)) + strings.Join(kept, "\n\n[…]\n\n"), nil
 }

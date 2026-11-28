@@ -270,3 +270,51 @@ func TestForkOfAWindowWithNoConversationForksAndSaysTheFolderLast(t *testing.T) 
 		t.Errorf("three words: exit %d", code)
 	}
 }
+
+// mia recall --ask hands claude the conversations that mention the words, written out, and
+// the question, in a folder of its own; it prints the answer, then the conversations by number.
+func TestRecallAskAnswersFromTheConversationsThatMentionIt(t *testing.T) {
+	gittest.Isolate(t)
+	repo := gittest.New(t)
+	t.Chdir(repo.Root)
+	claude := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", claude)
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("PI_CODING_AGENT_DIR", "")
+	project := filepath.Join(claude, "projects", regexp.MustCompile(`[^a-zA-Z0-9]`).ReplaceAllString(repo.Root, "-"))
+	if err := os.MkdirAll(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	root, _ := json.Marshal(repo.Root)
+	line := `{"type":"user","cwd":` + string(root) + `,"timestamp":"2026-11-02T10:00:00Z","message":{"content":"should sign-in keep a session cookie"}}` + "\n" +
+		`{"type":"assistant","cwd":` + string(root) + `,"timestamp":"2026-11-02T10:00:05Z","message":{"content":[{"type":"text","text":"We decided on a token in memory."}]}}` + "\n"
+	if err := os.WriteFile(filepath.Join(project, "c1.jsonl"), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bin, heard := t.TempDir(), filepath.Join(t.TempDir(), "heard")
+	fake := "#!/bin/sh\n[ \"$1\" = -p ] || exit 9\ncat > " + heard + "\npwd >> " + heard + "\necho 'A token in memory (1).'\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(fake), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	said, code := printed(t, "recall", "sign-in", "--ask", "what did we decide?")
+	if code != exitOK || !strings.HasPrefix(string(said), "A token in memory (1).\n\n1  ") || !strings.Contains(string(said), "claude --resume c1") {
+		t.Fatalf("said %q, exit %d", said, code)
+	}
+	got, _ := os.ReadFile(heard)
+	for _, has := range []string{"Question: what did we decide?", "## Conversation 1: claude", "should sign-in keep a session cookie", "We decided on a token in memory."} {
+		if !strings.Contains(string(got), has) {
+			t.Errorf("claude was not given %q:\n%s", has, got)
+		}
+	}
+	if strings.Contains(string(got), "# Handoff") || strings.Contains(string(got), "\n"+repo.Root+"\n") {
+		t.Errorf("claude was handed a handoff's head, or ran in the repository:\n%s", got)
+	}
+	if said, code := printed(t, "recall", "nothing-like-it", "--ask", "why?"); code != exitOK || string(said) != "no conversation mentions it\n" {
+		t.Errorf("none found: %q, exit %d", said, code)
+	}
+	if _, code := printed(t, "recall", "--all", "sign-in", "--ask", "why?"); code != exitUsage {
+		t.Errorf("--all with --ask: exit %d", code)
+	}
+}

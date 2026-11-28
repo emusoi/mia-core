@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -103,8 +104,15 @@ func recalled(here, text string, limit int, machines ...runtime.Machine) ([]thre
 func cmdRecall(args []string, asJSON bool) int {
 	everywhere := take(&args, "--all") || take(&args, "-a")
 	only := take(&args, "--here") // of --all: this machine alone, as one machine asks another
+	question := takeValue(&args, "--ask")
 	if len(args) == 0 {
-		return usageErr("mia recall [--all [--here]] <text…>")
+		return usageErr("mia recall [--all [--here]] <text…> [--ask <question>]")
+	}
+	if question != "" {
+		if everywhere {
+			return usageErr("mia recall <text…> --ask <question>   (this repository's conversations)")
+		}
+		return askRecalled(strings.Join(args, " "), question, asJSON)
 	}
 	here := ""
 	if dir, err := os.Getwd(); err == nil && !everywhere {
@@ -152,3 +160,56 @@ func otherMachines() []runtime.Machine {
 	all, _ := runtime.Store{Path: config.RuntimesPath()}.All()
 	return slices.DeleteFunc(all, func(m runtime.Machine) bool { return m.SSH == "" })
 }
+
+// askRecalled answers a question from the conversations of this repository that mention text:
+// the newest few, each written out as a handoff is, read by claude with nothing else, the
+// answer printed and then the conversations it was read from, numbered as it names them.
+// claude runs in a folder of its own, so its conversation is none of this repository's.
+// ponytail: claude only; codex exec and pi -p if one is wanted.
+func askRecalled(text, question string, asJSON bool) int {
+	dir, err := os.Getwd()
+	if err != nil {
+		return fail(err)
+	}
+	a, err := app.Open(dir)
+	if err != nil {
+		return usageErr("mia recall <text…> --ask <question>   (in a repository)")
+	}
+	found := a.Recall(text, recallAsked)
+	if len(found) == 0 {
+		fmt.Println("no conversation mentions it")
+		return exitOK
+	}
+	var prompt strings.Builder
+	fmt.Fprintf(&prompt, "Answer the question below from these %d conversations the person had with coding agents in the repository %s, and from nothing else. "+
+		"Say which conversation, by its number, each part of the answer comes from. Where they do not say, say so; do not guess. Answer in a few short paragraphs.\n\nQuestion: %s\n",
+		len(found), filepath.Base(a.Root), question)
+	for i, r := range found {
+		said, err := a.Writeup(r, text, recallBudget)
+		if err != nil {
+			return fail(err)
+		}
+		fmt.Fprintf(&prompt, "\n\n## Conversation %d: %s, in %s, last %s\n\n%s\n", i+1, r.Agent, filepath.Base(r.Cwd), r.At.Local().Format("2006-01-02 15:04"), said)
+	}
+	claude := exec.Command("claude", "-p")
+	claude.Dir, claude.Stdin, claude.Stderr = os.TempDir(), strings.NewReader(prompt.String()), os.Stderr
+	answer, err := claude.Output()
+	if err != nil {
+		return fail(fmt.Errorf("claude -p: %w", err))
+	}
+	if asJSON {
+		return emit(struct {
+			Answer string         `json:"answer"`
+			From   []app.Recalled `json:"from"`
+		}{strings.TrimSpace(string(answer)), found})
+	}
+	fmt.Printf("%s\n\n", strings.TrimSpace(string(answer)))
+	for i, r := range found {
+		fmt.Printf("%d  %s  %s  cd %s && %s\n", i+1, r.At.Local().Format("2006-01-02 15:04"), filepath.Base(r.Cwd), r.Cwd, a.ResumeCommand(r.Agent, r.Session))
+	}
+	return exitOK
+}
+
+// recallAsked is how many conversations a question is answered from, and recallBudget how many
+// characters of each: five of 30000, about 40000 tokens in all.
+const recallAsked, recallBudget = 5, 30000
