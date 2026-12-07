@@ -1,6 +1,6 @@
 # mia
 
-*Mia* is Swahili for 100.
+*Mia* is Swahili for 100 (a hundred).
 
 mia gives every branch a worktree, every worktree a name and a tmux session,
 and, when it needs one, a container you open at `https://<name>.mia`.
